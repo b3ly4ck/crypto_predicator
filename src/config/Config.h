@@ -1,0 +1,114 @@
+#pragma once
+
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+struct TimeframeEntry {
+    std::string tf;    // "4H", "1H", "15m", "5m"
+    std::string role;  // "context" | "direction" | "trigger" | "entry"
+};
+
+struct SessionWindow {
+    std::string start;    // "HH:MM"
+    std::string end;      // "HH:MM"
+    bool        enabled;
+};
+
+struct FvgWeights {
+    double start = 0.6;  // Rule R23
+    double mid   = 1.0;
+    double full  = 0.4;
+};
+
+struct TtlConfig {
+    int ob_extra_bars  = 1;    // Rule R24
+    int fvg_ttl_min    = 15;
+    int sweep_ttl_min  = 30;
+    int po3_ttl_min    = 240;
+    int range_ttl_min  = 60;
+};
+
+struct OteRange {
+    double low  = 0.62;  // Rule R5
+    double high = 0.79;
+};
+
+struct ExchangeConfig {
+    std::string name;
+    std::string websocket_url;
+    std::string rest_url;
+    std::string kline_stream_type;
+    int         reconnect_delay_ms     = 2000;
+    int         max_reconnect_attempts = 10;
+    int         max_reconnect_gap_min  = 30;
+};
+
+struct Config {
+    // --- Instruments ---
+    std::vector<std::string> symbols;
+    int                      max_symbols = 3;                   // Rule R18
+
+    // --- Timeframe stack ---
+    std::vector<TimeframeEntry>              timeframes;        // Rule R9
+    std::map<std::string, std::string>       bos_mode_by_role;  // Rule R10
+
+    // --- Swing ---
+    int swing_window = 5;                                       // 3 или 5
+
+    // --- Sweep ---
+    double minor_sweep_atr_mult = 0.2;                          // Rule R11
+
+    // --- Sessions ---
+    std::string                              timezone;           // Rule R22
+    std::map<std::string, SessionWindow>     session_windows;    // Rule R12
+    std::string                              outside_kz_mode = "reduce_confidence"; // Rule R12
+
+    // --- FVG weights ---
+    FvgWeights fvg_weights;                                     // Rule R23
+
+    // --- TTL ---
+    TtlConfig ttl;                                              // Rule R24
+
+    // --- Policy ---
+    double confidence_delta_for_flip  = 0.15;                   // Rule R7
+    int    no_structure_window_min    = 20;                      // Rule R20
+    int    boredom_signal_burst_count = 3;                       // Rule R21
+    int    recalc_interval_ms         = 5000;
+
+    // --- Quality gates ---
+    double max_vol_ratio    = 3.0;                              // Rule R8
+    double min_spread_proxy = 0.0001;                           // Rule R8
+    int    max_staleness_ms = 60000;
+
+    // --- OTE filter ---
+    OteRange ote_range;                                         // Rule R5
+
+    // --- LoE gate ---
+    std::string                        loe_mode           = "energy";   // Rule R6, R25
+    std::map<std::string, std::string> loe_mode_by_role;                // Rule R25
+    std::string                        loe_action_on_fail = "reduce";   // Rule R6
+
+    // --- User state ---
+    std::optional<std::string> user_state_journal;              // Rule R19
+    double                     user_state_confidence_mult = 0.6;
+
+    // --- Warm-up ---
+    int warmup_bars_required = 50;                              // Rule R27
+
+    // --- Exchange ---
+    ExchangeConfig exchange;
+
+    // --- Telemetry ---
+    std::string telemetry_dir = "artifacts/sessions/";
+    std::string log_level     = "info";
+
+    // --- Pattern toggles ---
+    std::map<std::string, bool> pattern_toggles;
+
+    static Config load(const std::string& path);
+
+    // Возвращает список строк-ошибок (пустой = конфиг валиден).
+    [[nodiscard]] std::vector<std::string> validate() const;
+};
