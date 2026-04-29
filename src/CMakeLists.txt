@@ -1,15 +1,22 @@
-add_executable(futures_recommender
-    main.cpp
-    config/Config.cpp)
+# Библиотека — все модули кроме main.cpp.
+# Линкуется как futures_recommender, так и тесты.
+add_library(recommender_core
+    config/Config.cpp
+    store/CandleStore.cpp
+    telemetry/TelemetryLogger.cpp)
 
-target_include_directories(futures_recommender PRIVATE
+target_include_directories(recommender_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
 
-target_link_libraries(futures_recommender PRIVATE
+target_link_libraries(recommender_core PUBLIC
     nlohmann_json::nlohmann_json
     yaml-cpp::yaml-cpp
     date::date-tz)
 
 if(TARGET Boost::system)
-    target_link_libraries(futures_recommender PRIVATE Boost::system)
+    target_link_libraries(recommender_core PUBLIC Boost::system)
 endif()
+
+# Исполняемый файл линкуется с библиотекой
+add_executable(futures_recommender main.cpp)
+target_link_libraries(futures_recommender PRIVATE recommender_core)
