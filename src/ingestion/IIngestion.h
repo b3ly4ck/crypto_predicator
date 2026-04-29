@@ -1,10 +1,6 @@
 #pragma once
 
 // Интерфейс слоя приёма рыночных данных.
-// Реализует: docs/contracts/THREADING_MODEL.md (поток данных)
-//
-// Реальная реализация (BinanceIngestion через Boost.Beast) добавляется
-// при наличии Boost. MockIngestion используется в тестах.
 
 #include "domain/Types.h"
 

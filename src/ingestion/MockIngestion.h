@@ -1,7 +1,6 @@
 #pragma once
 
 // Заглушка для unit-тестов и воспроизведения сценариев без WebSocket.
-// Реализует: PHASE2_DEV.md задача 1.2
 
 #include "IIngestion.h"
 
