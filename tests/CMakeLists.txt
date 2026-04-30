@@ -2,7 +2,12 @@ enable_testing()
 
 add_executable(recommender_tests
     store/CandleStoreTest.cpp
-    telemetry/TelemetryLoggerTest.cpp)
+    telemetry/TelemetryLoggerTest.cpp
+    detection/SwingDetectorTest.cpp)
+
+# Путь к fixtures доступен в тестах как макрос TEST_FIXTURES_DIR
+target_compile_definitions(recommender_tests PRIVATE
+    TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 target_link_libraries(recommender_tests PRIVATE
     recommender_core

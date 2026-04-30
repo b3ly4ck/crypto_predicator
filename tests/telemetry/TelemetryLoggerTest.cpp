@@ -44,10 +44,11 @@ static int count_valid_jsonl_lines(const std::string& path)
     return count;
 }
 
-// Временная директория для тестов (уникальная per-test)
+// Временная директория для тестов: очищается при каждом вызове (идемпотентность)
 static std::string make_tmp_dir(const std::string& suffix)
 {
     auto dir = std::filesystem::temp_directory_path() / ("recommender_test_" + suffix);
+    std::filesystem::remove_all(dir);          // чистим от предыдущих прогонов
     std::filesystem::create_directories(dir);
     return dir.string();
 }

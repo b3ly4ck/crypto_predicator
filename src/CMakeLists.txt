@@ -3,7 +3,8 @@
 add_library(recommender_core
     config/Config.cpp
     store/CandleStore.cpp
-    telemetry/TelemetryLogger.cpp)
+    telemetry/TelemetryLogger.cpp
+    detection/SwingDetector.cpp)
 
 target_include_directories(recommender_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
