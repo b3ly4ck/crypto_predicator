@@ -108,7 +108,8 @@ struct Candle {
 
 struct SwingPoint {
     int64_t     time_ms;
-    double      price;
+    double      price;        // high для swing high, low для swing low
+    double      close_price;  // close центральной свечи (для BOS strict mode, Rule R10)
     bool        is_high;      // true = swing high, false = swing low
     int         mode;         // 3 или 5 (bar window, Rule B.4)
     std::string timeframe;

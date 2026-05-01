@@ -3,7 +3,8 @@ enable_testing()
 add_executable(recommender_tests
     store/CandleStoreTest.cpp
     telemetry/TelemetryLoggerTest.cpp
-    detection/SwingDetectorTest.cpp)
+    detection/SwingDetectorTest.cpp
+    detection/StructureEngineTest.cpp)
 
 # Путь к fixtures доступен в тестах как макрос TEST_FIXTURES_DIR
 target_compile_definitions(recommender_tests PRIVATE

@@ -56,6 +56,7 @@ std::optional<SwingPoint> SwingDetector::on_candle(const Candle& candle,
     // Приоритет: Swing High над Swing Low (если вдруг оба — редкий крайний случай)
     sp.is_high    = is_sh;
     sp.price      = is_sh ? center.high : center.low;
+    sp.close_price = center.close;  // нужен StructureEngine для BOS strict mode (Rule R10)
     sp.mode       = cfg_.swing_window;
     sp.timeframe  = tf;
     sp.provisional = provisional;
