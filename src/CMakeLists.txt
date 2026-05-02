@@ -3,9 +3,12 @@
 add_library(recommender_core
     config/Config.cpp
     store/CandleStore.cpp
+    store/LiquidityMap.cpp
     telemetry/TelemetryLogger.cpp
     detection/SwingDetector.cpp
-    detection/StructureEngine.cpp)
+    detection/StructureEngine.cpp
+    detection/FvgDetector.cpp
+    detection/PremiumDiscountCalc.cpp)
 
 target_include_directories(recommender_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
