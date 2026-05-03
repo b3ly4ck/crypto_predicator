@@ -19,10 +19,6 @@ constexpr int64_t kMajorGapThreshold = 10;
 
 } // namespace
 
-// -----------------------------------------------------------------------------
-// Статические методы
-// -----------------------------------------------------------------------------
-
 int64_t CandleStore::tf_duration_ms(const std::string& tf)
 {
     static const std::unordered_map<std::string, int64_t> kDurations = {
@@ -50,10 +46,6 @@ size_t CandleStore::max_bars_for_role(const std::string& role)
     if (role == "entry")     return kMaxBarsEntry;
     return kMaxBarsDefault;
 }
-
-// -----------------------------------------------------------------------------
-// CandleStore
-// -----------------------------------------------------------------------------
 
 CandleStore::CandleStore(const Config& cfg) : cfg_(cfg) {}
 

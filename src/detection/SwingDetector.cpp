@@ -7,10 +7,6 @@
 
 SwingDetector::SwingDetector(const Config& config) : cfg_(config) {}
 
-// -----------------------------------------------------------------------------
-// on_candle
-// -----------------------------------------------------------------------------
-
 std::optional<SwingPoint> SwingDetector::on_candle(const Candle& candle,
                                                     const std::string& tf)
 {
@@ -68,10 +64,6 @@ std::optional<SwingPoint> SwingDetector::on_candle(const Candle& candle,
 
     return sp;
 }
-
-// -----------------------------------------------------------------------------
-// get_recent_swings
-// -----------------------------------------------------------------------------
 
 std::vector<SwingPoint> SwingDetector::get_recent_swings(const std::string& tf,
                                                           size_t count) const

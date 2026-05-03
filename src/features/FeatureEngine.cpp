@@ -1,0 +1,311 @@
+// Реализует: Rules R6 (LoE bars), R25 (LoE energy), R15 (divergence modifier)
+
+#include "FeatureEngine.h"
+#include "ATRCalculator.h"
+#include "detection/PremiumDiscountCalc.h"
+
+#include <algorithm>
+#include <cmath>
+#include <deque>
+#include <numeric>
+#include <stdexcept>
+
+FeatureEngine::FeatureEngine(const Config& config) : cfg_(config) {}
+
+// ── Internal helpers ───────────────────────────────────────────────────────
+
+double FeatureEngine::compute_atr(const std::vector<Candle>& candles, int period) const {
+    return ATRCalculator::compute(candles, period);
+}
+
+// Wilder's RSI for the LAST candle using std::deque as rolling window (R25 STL req)
+double FeatureEngine::compute_rsi(const std::vector<Candle>& candles, int period) const {
+    if (static_cast<int>(candles.size()) < period + 1) return kRsiNeutral;
+
+    // STL: std::deque as rolling window for Wilder's smoothing state
+    std::deque<double> gains, losses;
+
+    double avg_gain = 0.0, avg_loss = 0.0;
+    for (int i = 1; i <= period; ++i) {
+        const double d = candles[i].close - candles[i - 1].close;
+        const double g = d > 0.0 ? d : 0.0;
+        const double l = d < 0.0 ? -d : 0.0;
+        gains.push_back(g);
+        losses.push_back(l);
+        avg_gain += g;
+        avg_loss += l;
+    }
+    avg_gain /= static_cast<double>(period);
+    avg_loss /= static_cast<double>(period);
+
+    for (size_t i = static_cast<size_t>(period + 1); i < candles.size(); ++i) {
+        const double d = candles[i].close - candles[i - 1].close;
+        avg_gain = (avg_gain * (period - 1) + (d > 0.0 ? d : 0.0)) / period;
+        avg_loss = (avg_loss * (period - 1) + (d < 0.0 ? -d : 0.0)) / period;
+    }
+
+    if (avg_loss < 1e-12) return 100.0;
+    return 100.0 - 100.0 / (1.0 + avg_gain / avg_loss);
+}
+
+// Per-candle RSI series — needed for divergence detection
+std::vector<double> FeatureEngine::compute_rsi_series(const std::vector<Candle>& candles,
+                                                      int period) const {
+    std::vector<double> result(candles.size(), kRsiNeutral);
+    if (static_cast<int>(candles.size()) < period + 1) return result;
+
+    // STL: std::deque as rolling window for Wilder's state
+    std::deque<double> gains, losses;
+
+    double avg_gain = 0.0, avg_loss = 0.0;
+    for (int i = 1; i <= period; ++i) {
+        const double d = candles[i].close - candles[i - 1].close;
+        const double g = d > 0.0 ? d : 0.0;
+        const double l = d < 0.0 ? -d : 0.0;
+        gains.push_back(g);
+        losses.push_back(l);
+        avg_gain += g;
+        avg_loss += l;
+    }
+    avg_gain /= static_cast<double>(period);
+    avg_loss /= static_cast<double>(period);
+
+    const auto rsi_val = [](double ag, double al) {
+        if (al < 1e-12) return 100.0;
+        return 100.0 - 100.0 / (1.0 + ag / al);
+    };
+    result[period] = rsi_val(avg_gain, avg_loss);
+
+    for (size_t i = static_cast<size_t>(period + 1); i < candles.size(); ++i) {
+        const double d = candles[i].close - candles[i - 1].close;
+        avg_gain = (avg_gain * (period - 1) + (d > 0.0 ? d : 0.0)) / period;
+        avg_loss = (avg_loss * (period - 1) + (d < 0.0 ? -d : 0.0)) / period;
+        result[i] = rsi_val(avg_gain, avg_loss);
+    }
+    return result;
+}
+
+// Rule R6 / R25: phases —————————————————————————————————————————————————————
+
+// A candle is bullish if close >= open, bearish otherwise.
+// The most recent contiguous run = correction phase.
+// The run before that (opposite direction) = impulse phase.
+
+int FeatureEngine::count_correction_bars(const std::vector<Candle>& candles) const {
+    if (candles.empty()) return 0;
+    const bool last_bull = (candles.back().close >= candles.back().open);
+    int count = 0;
+    for (int i = static_cast<int>(candles.size()) - 1; i >= 0; --i) {
+        if ((candles[i].close >= candles[i].open) != last_bull) break;
+        ++count;
+    }
+    return count;
+}
+
+int FeatureEngine::count_impulse_bars(const std::vector<Candle>& candles) const {
+    if (candles.empty()) return 0;
+    const bool correction_bull = (candles.back().close >= candles.back().open);
+
+    // Skip the correction phase
+    int i = static_cast<int>(candles.size()) - 1;
+    while (i >= 0 && (candles[i].close >= candles[i].open) == correction_bull) --i;
+
+    // Count the impulse phase (opposite direction)
+    int count = 0;
+    while (i >= 0 && (candles[i].close >= candles[i].open) != correction_bull) {
+        ++count;
+        --i;
+    }
+    return count;
+}
+
+void FeatureEngine::compute_loe_metrics(const std::vector<Candle>& candles,
+                                        FeatureSnapshot& snap) const {
+    snap.correction_bars  = count_correction_bars(candles);
+    snap.impulse_bars     = count_impulse_bars(candles);
+
+    // Energy = Σ(high − low) per phase (Rule R25: energy = bars * avg_range = Σ range)
+    const int n           = static_cast<int>(candles.size());
+    snap.correction_energy = 0.0;
+    for (int i = n - snap.correction_bars; i < n; ++i) {
+        snap.correction_energy += candles[i].high - candles[i].low;
+    }
+
+    snap.impulse_energy = 0.0;
+    const int imp_start = n - snap.correction_bars - snap.impulse_bars;
+    if (imp_start >= 0) {
+        for (int i = imp_start; i < imp_start + snap.impulse_bars; ++i) {
+            snap.impulse_energy += candles[i].high - candles[i].low;
+        }
+    }
+}
+
+// Rule R15: divergence ──────────────────────────────────────────────────────
+// Uses a half-window comparison of price extrema vs RSI at those points.
+// Never used as standalone entry trigger (R15).
+
+bool FeatureEngine::detect_hidden_divergence_bull(const std::vector<Candle>& candles,
+                                                  double /*rsi_current*/) const {
+    if (static_cast<int>(candles.size()) < kDivergenceLookback) return false;
+    const std::vector<Candle> win(candles.end() - kDivergenceLookback, candles.end());
+    const auto rsi = compute_rsi_series(win, kRsiPeriod);
+    const size_t half = static_cast<size_t>(kDivergenceLookback) / 2;
+
+    // Find low-price index in each half
+    size_t i1 = 0;
+    for (size_t i = 1; i < half; ++i)
+        if (win[i].low < win[i1].low) i1 = i;
+    size_t i2 = half;
+    for (size_t i = half + 1; i < win.size(); ++i)
+        if (win[i].low < win[i2].low) i2 = i;
+
+    // Hidden bull: price higher low + RSI lower low (R15)
+    return (win[i2].low > win[i1].low) && (rsi[i2] < rsi[i1]);
+}
+
+bool FeatureEngine::detect_hidden_divergence_bear(const std::vector<Candle>& candles,
+                                                  double /*rsi_current*/) const {
+    if (static_cast<int>(candles.size()) < kDivergenceLookback) return false;
+    const std::vector<Candle> win(candles.end() - kDivergenceLookback, candles.end());
+    const auto rsi = compute_rsi_series(win, kRsiPeriod);
+    const size_t half = static_cast<size_t>(kDivergenceLookback) / 2;
+
+    size_t i1 = 0;
+    for (size_t i = 1; i < half; ++i)
+        if (win[i].high > win[i1].high) i1 = i;
+    size_t i2 = half;
+    for (size_t i = half + 1; i < win.size(); ++i)
+        if (win[i].high > win[i2].high) i2 = i;
+
+    // Hidden bear: price lower high + RSI higher high (R15)
+    return (win[i2].high < win[i1].high) && (rsi[i2] > rsi[i1]);
+}
+
+bool FeatureEngine::detect_classic_divergence_bull(const std::vector<Candle>& candles,
+                                                   double /*rsi_current*/) const {
+    if (static_cast<int>(candles.size()) < kDivergenceLookback) return false;
+    const std::vector<Candle> win(candles.end() - kDivergenceLookback, candles.end());
+    const auto rsi = compute_rsi_series(win, kRsiPeriod);
+    const size_t half = static_cast<size_t>(kDivergenceLookback) / 2;
+
+    size_t i1 = 0;
+    for (size_t i = 1; i < half; ++i)
+        if (win[i].low < win[i1].low) i1 = i;
+    size_t i2 = half;
+    for (size_t i = half + 1; i < win.size(); ++i)
+        if (win[i].low < win[i2].low) i2 = i;
+
+    // Classic bull: price lower low + RSI higher low (R15)
+    return (win[i2].low < win[i1].low) && (rsi[i2] > rsi[i1]);
+}
+
+bool FeatureEngine::detect_classic_divergence_bear(const std::vector<Candle>& candles,
+                                                   double /*rsi_current*/) const {
+    if (static_cast<int>(candles.size()) < kDivergenceLookback) return false;
+    const std::vector<Candle> win(candles.end() - kDivergenceLookback, candles.end());
+    const auto rsi = compute_rsi_series(win, kRsiPeriod);
+    const size_t half = static_cast<size_t>(kDivergenceLookback) / 2;
+
+    size_t i1 = 0;
+    for (size_t i = 1; i < half; ++i)
+        if (win[i].high > win[i1].high) i1 = i;
+    size_t i2 = half;
+    for (size_t i = half + 1; i < win.size(); ++i)
+        if (win[i].high > win[i2].high) i2 = i;
+
+    // Classic bear: price higher high + RSI lower high (R15)
+    return (win[i2].high > win[i1].high) && (rsi[i2] < rsi[i1]);
+}
+
+std::string FeatureEngine::effective_loe_mode(const std::string& entry_tf) const {
+    for (const auto& tfe : cfg_.timeframes) {
+        if (tfe.tf == entry_tf) {
+            const auto it = cfg_.loe_mode_by_role.find(tfe.role);
+            if (it != cfg_.loe_mode_by_role.end()) return it->second;
+            break;
+        }
+    }
+    return cfg_.loe_mode;
+}
+
+SessionTag FeatureEngine::session_tag_from_string(const std::string& s) {
+    if (s == "AO")  return SessionTag::AsianOpen;
+    if (s == "LO")  return SessionTag::LondonOpen;
+    if (s == "NYO") return SessionTag::NewYorkOpen;
+    if (s == "LC")  return SessionTag::LondonClose;
+    return SessionTag::OffSession;
+}
+
+// ── compute() ──────────────────────────────────────────────────────────────
+
+FeatureSnapshot FeatureEngine::compute(const CandleStore&   store,
+                                       const std::string&   entry_tf,
+                                       const SessionEngine& session) const {
+    FeatureSnapshot snap{};
+
+    const auto candles = store.get_recent(entry_tf, kMaxLookback);
+    if (candles.empty()) return snap;
+
+    const Candle& last = candles.back();
+    snap.computed_at_ms    = last.close_time_ms;
+    snap.data_staleness_ms = 0;
+    snap.is_warmed_up      = store.is_ready(); // Rule R27
+
+    // ── ATR (Rule R6, R25) ────────────────────────────────────────────────
+    snap.atr_14 = compute_atr(candles, kAtrPeriod);
+
+    // ── Volume ratio ──────────────────────────────────────────────────────
+    if (last.volume > 0.0) {
+        const int vol_start = std::max(0, static_cast<int>(candles.size()) - kVolWindow);
+        double sum_vol = 0.0;
+        for (int i = vol_start; i < static_cast<int>(candles.size()); ++i)
+            sum_vol += candles[i].volume;
+        const double avg_vol = sum_vol / static_cast<double>(candles.size() - vol_start);
+        snap.vol_ratio = (avg_vol > 0.0) ? last.volume / avg_vol : 1.0;
+    } else {
+        snap.vol_ratio = 1.0;
+    }
+
+    // ── Spread proxy ──────────────────────────────────────────────────────
+    snap.spread_proxy = (last.close > 0.0) ? (last.high - last.low) / last.close : 0.0;
+
+    // ── LoE metrics (Rules R6, R25) ───────────────────────────────────────
+    compute_loe_metrics(candles, snap);
+    const std::string loe_mode = effective_loe_mode(entry_tf);
+    if (loe_mode == "energy") {
+        snap.loe_pass = (snap.impulse_energy >= snap.correction_energy);
+    } else {
+        // bars mode: impulse took at least as many bars as correction (R6)
+        snap.loe_pass = (snap.impulse_bars >= snap.correction_bars);
+    }
+
+    // ── RSI (Rule R15 base) ───────────────────────────────────────────────
+    snap.rsi_14 = compute_rsi(candles, kRsiPeriod);
+
+    // ── Divergence (Rule R15) ─────────────────────────────────────────────
+    snap.rsi_hidden_div_bull  = detect_hidden_divergence_bull(candles, snap.rsi_14);
+    snap.rsi_hidden_div_bear  = detect_hidden_divergence_bear(candles, snap.rsi_14);
+    snap.rsi_classic_div_bull = detect_classic_divergence_bull(candles, snap.rsi_14);
+    snap.rsi_classic_div_bear = detect_classic_divergence_bear(candles, snap.rsi_14);
+
+    // ── Premium / Discount (Rule R5) ──────────────────────────────────────
+    double rng_low  = last.low;
+    double rng_high = last.high;
+    for (const auto& c : candles) {
+        if (c.low  < rng_low)  rng_low  = c.low;
+        if (c.high > rng_high) rng_high = c.high;
+    }
+    if (rng_high > rng_low) {
+        snap.eq_position = PremiumDiscountCalc::compute_eq_position(
+            last.close, rng_low, rng_high);
+    }
+    snap.in_discount = PremiumDiscountCalc::is_in_discount(snap.eq_position);
+    snap.in_premium  = PremiumDiscountCalc::is_in_premium(snap.eq_position);
+    snap.in_ote      = PremiumDiscountCalc::is_in_ote(snap.eq_position, cfg_);
+
+    // ── Session (Rule R12) ────────────────────────────────────────────────
+    snap.in_killzone = session.is_in_killzone(last.close_time_ms);
+    snap.session_tag = session_tag_from_string(session.current_session(last.close_time_ms));
+
+    return snap;
+}

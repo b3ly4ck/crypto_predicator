@@ -20,10 +20,6 @@
 
 #include <cassert>
 
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
 StructureEngine::StructureEngine(const Config& config) : cfg_(config) {}
 
 BosMode StructureEngine::bos_mode_for_tf(const std::string& tf) const
@@ -51,10 +47,6 @@ void StructureEngine::check_invariant(const TfState& st)
         assert(st.last_ll.value() < st.last_lh.value());
     }
 }
-
-// -----------------------------------------------------------------------------
-// on_swing
-// -----------------------------------------------------------------------------
 
 std::vector<BosDetected> StructureEngine::on_swing(const SwingPoint& swing,
                                                     const std::string& tf)
@@ -133,10 +125,6 @@ std::vector<BosDetected> StructureEngine::on_swing(const SwingPoint& swing,
     check_invariant(st);
     return events;
 }
-
-// -----------------------------------------------------------------------------
-// get_state / reset
-// -----------------------------------------------------------------------------
 
 StructureEngine::StructureState StructureEngine::get_state(const std::string& tf) const
 {

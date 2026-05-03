@@ -7,7 +7,10 @@ add_executable(recommender_tests
     detection/SwingDetectorTest.cpp
     detection/StructureEngineTest.cpp
     detection/FvgDetectorTest.cpp
-    detection/PremiumDiscountCalcTest.cpp)
+    detection/PremiumDiscountCalcTest.cpp
+    features/FeatureEngineTest.cpp
+    regime/RegimeDetectorTest.cpp
+    session/SessionEngineTest.cpp)
 
 # Путь к fixtures доступен в тестах как макрос TEST_FIXTURES_DIR
 target_compile_definitions(recommender_tests PRIVATE

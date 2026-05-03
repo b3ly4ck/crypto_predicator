@@ -37,6 +37,8 @@ FetchContent_Declare(date
     GIT_REPOSITORY https://github.com/HowardHinnant/date.git
     GIT_TAG v3.0.3)
 set(BUILD_TZ_LIB ON CACHE BOOL "" FORCE)
+# Use system IANA timezone database (/usr/share/zoneinfo on macOS/Linux) — Rule R22
+set(USE_SYSTEM_TZ_DB ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(date)
 
 if(APPLE AND EXISTS "/opt/homebrew/opt/boost")

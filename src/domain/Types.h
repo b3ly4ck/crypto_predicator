@@ -176,6 +176,9 @@ struct FeatureSnapshot {
     // --- Data freshness ---
     int64_t computed_at_ms;
     int64_t data_staleness_ms;  // ms с момента последней live-свечи (для QualityGates)
+
+    // --- Warmup (Rule R27) ---
+    bool    is_warmed_up;       // true если store.is_ready() на момент вычисления
 };
 
 struct StrategySignal {

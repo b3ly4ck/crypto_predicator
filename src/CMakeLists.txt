@@ -1,5 +1,3 @@
-# Библиотека — все модули кроме main.cpp.
-# Линкуется как futures_recommender, так и тесты.
 add_library(recommender_core
     config/Config.cpp
     store/CandleStore.cpp
@@ -8,7 +6,11 @@ add_library(recommender_core
     detection/SwingDetector.cpp
     detection/StructureEngine.cpp
     detection/FvgDetector.cpp
-    detection/PremiumDiscountCalc.cpp)
+    detection/PremiumDiscountCalc.cpp
+    session/SessionEngine.cpp
+    features/ATRCalculator.cpp
+    features/FeatureEngine.cpp
+    regime/RegimeDetector.cpp)
 
 target_include_directories(recommender_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -22,6 +24,5 @@ if(TARGET Boost::system)
     target_link_libraries(recommender_core PUBLIC Boost::system)
 endif()
 
-# Исполняемый файл линкуется с библиотекой
 add_executable(futures_recommender main.cpp)
 target_link_libraries(futures_recommender PRIVATE recommender_core)
