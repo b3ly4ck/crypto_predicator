@@ -1,10 +1,6 @@
 #include "store/CandleStore.h"
 #include <gtest/gtest.h>
 
-// -----------------------------------------------------------------------------
-// Фикстуры
-// -----------------------------------------------------------------------------
-
 static Config make_test_config()
 {
     Config cfg;
@@ -34,10 +30,6 @@ static Candle make_candle(const std::string& tf, int idx)
     return c;
 }
 
-// -----------------------------------------------------------------------------
-// 1. push 50 свечей 5m → bar_count("5m") == 50
-// -----------------------------------------------------------------------------
-
 TEST(CandleStoreTest, push_50_candles_5m)
 {
     Config cfg = make_test_config();
@@ -48,10 +40,6 @@ TEST(CandleStoreTest, push_50_candles_5m)
 
     EXPECT_EQ(store.bar_count("5m"), 50u);
 }
-
-// -----------------------------------------------------------------------------
-// 2. get_recent("5m", 5) возвращает последние 5 в порядке от старых к новым
-// -----------------------------------------------------------------------------
 
 TEST(CandleStoreTest, get_recent_returns_oldest_first)
 {
@@ -71,10 +59,6 @@ TEST(CandleStoreTest, get_recent_returns_oldest_first)
                   static_cast<int64_t>(5 + i) * dur);
 }
 
-// -----------------------------------------------------------------------------
-// 3. is_ready() = false пока не накоплено warmup_bars_required для всех TF
-// -----------------------------------------------------------------------------
-
 TEST(CandleStoreTest, is_ready_false_before_warmup)
 {
     Config cfg = make_test_config();  // warmup_bars_required = 50
@@ -88,10 +72,6 @@ TEST(CandleStoreTest, is_ready_false_before_warmup)
     EXPECT_TRUE(store.is_warmed_up("5m"));
     EXPECT_FALSE(store.is_warmed_up("1H"));
 }
-
-// -----------------------------------------------------------------------------
-// 4. reset_tf("5m"): bar_count("5m") == 0, другие TF не затронуты
-// -----------------------------------------------------------------------------
 
 TEST(CandleStoreTest, reset_tf_clears_single_tf)
 {
@@ -109,10 +89,6 @@ TEST(CandleStoreTest, reset_tf_clears_single_tf)
     EXPECT_EQ(store.bar_count("1H"), 5u);  // 1H не затронут
 }
 
-// -----------------------------------------------------------------------------
-// 5. detect_gaps возвращает "5m" при пропуске 11 свечей (MAJOR gap)
-// -----------------------------------------------------------------------------
-
 TEST(CandleStoreTest, detect_gaps_detects_major_gap)
 {
     Config cfg = make_test_config();
@@ -129,10 +105,6 @@ TEST(CandleStoreTest, detect_gaps_detects_major_gap)
     ASSERT_EQ(gaps.size(), 1u);
     EXPECT_EQ(gaps.front(), "5m");
 }
-
-// -----------------------------------------------------------------------------
-// 6. detect_gaps не возвращает TF без данных (пустой буфер — warmup, не gap)
-// -----------------------------------------------------------------------------
 
 TEST(CandleStoreTest, detect_gaps_ignores_empty_tf)
 {

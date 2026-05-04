@@ -6,10 +6,6 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
-// -----------------------------------------------------------------------------
-// Вспомогательные функции
-// -----------------------------------------------------------------------------
-
 static Recommendation make_recommendation(int idx = 0)
 {
     Recommendation rec{};
@@ -52,10 +48,6 @@ static std::string make_tmp_dir(const std::string& suffix)
     std::filesystem::create_directories(dir);
     return dir.string();
 }
-
-// -----------------------------------------------------------------------------
-// Тесты
-// -----------------------------------------------------------------------------
 
 // 1. Запись 3 рекомендаций → файл содержит 3 валидных JSON-строки
 TEST(TelemetryLoggerTest, write_3_recommendations)

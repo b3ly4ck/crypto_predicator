@@ -6,8 +6,6 @@
 #include <date/date.h>   // date::sys_days, year/month/day
 #include <chrono>
 
-// ── helpers ────────────────────────────────────────────────────────────────
-
 // Construct a UTC millisecond timestamp for a known date+time.
 static int64_t utc_ms(int year, unsigned month, unsigned day,
                       int hour, int minute, int second = 0) {

@@ -10,7 +10,9 @@ add_library(recommender_core
     session/SessionEngine.cpp
     features/ATRCalculator.cpp
     features/FeatureEngine.cpp
-    regime/RegimeDetector.cpp)
+    regime/RegimeDetector.cpp
+    strategy/SweepReversalStrategy.cpp
+    policy/PolicyAggregator.cpp)
 
 target_include_directories(recommender_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
