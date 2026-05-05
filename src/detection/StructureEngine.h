@@ -1,8 +1,5 @@
 #pragma once
 
-// Реализует: Rules R1-R3, R10, R26; Glossary: BOS, mBOS, HH/HL/LL/LH
-// Зависит от: SwingDetector (получает SwingPoint через on_swing)
-//
 // INVARIANT: last_hh > last_hl если bullish_structure == true.
 //            Нарушение = программная ошибка (assert в debug).
 //

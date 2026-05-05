@@ -1,8 +1,5 @@
 #pragma once
 
-// Реализует: Rule R5 (OTE gate), R7 (anti-churn), R8 (risk gate), R24 (TTL)
-// Контракт: docs/contracts/POLICY_TTL_LOGIC.md
-//
 // Алгоритм aggregate():
 //   0. Forced FLAT: Warmup (R27) → ttl=0; LowLiq/HighVol (R8) → ttl короткий
 //   1. Пустые сигналы → FLAT

@@ -12,7 +12,9 @@ add_executable(recommender_tests
     regime/RegimeDetectorTest.cpp
     session/SessionEngineTest.cpp
     strategy/SweepReversalStrategyTest.cpp
-    policy/PolicyAggregatorTest.cpp)
+    policy/PolicyAggregatorTest.cpp
+    quality/UserStateReaderTest.cpp
+    quality/RiskQualityGatesTest.cpp)
 
 # Путь к fixtures доступен в тестах как макрос TEST_FIXTURES_DIR
 target_compile_definitions(recommender_tests PRIVATE

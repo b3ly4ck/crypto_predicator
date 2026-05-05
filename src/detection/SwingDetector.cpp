@@ -1,4 +1,3 @@
-// Реализует: SMC_GLOSSARY "Swing High / Swing Low", 3-bar и 5-bar modes
 // Правила: Rule R27 (provisional), MULTIFRAME_STORE.md (synthetic skip)
 
 #include "SwingDetector.h"

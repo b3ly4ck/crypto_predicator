@@ -12,7 +12,9 @@ add_library(recommender_core
     features/FeatureEngine.cpp
     regime/RegimeDetector.cpp
     strategy/SweepReversalStrategy.cpp
-    policy/PolicyAggregator.cpp)
+    policy/PolicyAggregator.cpp
+    quality/UserStateReader.cpp
+    quality/RiskQualityGates.cpp)
 
 target_include_directories(recommender_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")

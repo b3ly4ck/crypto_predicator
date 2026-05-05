@@ -1,8 +1,5 @@
 #pragma once
 
-// Реализует: SMC_GLOSSARY "Swing High / Swing Low", 3-bar и 5-bar modes
-// Правила: Rule R27 (provisional flag во время warmup)
-//
 // Алгоритм 5-bar (swing_window = 5):
 //   Swing High на [i]: high[i-2] < high[i] && high[i-1] < high[i]
 //                    && high[i+1] < high[i] && high[i+2] < high[i]
