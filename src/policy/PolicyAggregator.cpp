@@ -188,7 +188,9 @@ Recommendation PolicyAggregator::aggregate(
     int64_t                            current_time_ms)
 {
     const int64_t kMsPerMin    = 60'000LL;
-    const int64_t short_ttl_ms = static_cast<int64_t>(cfg_.ttl.fvg_ttl_min) * kMsPerMin;
+    // Absolute expiry for short-lived forced-FLAT states (absolute timestamp)
+    const int64_t short_ttl_ms = current_time_ms +
+                                 static_cast<int64_t>(cfg_.ttl.fvg_ttl_min) * kMsPerMin;
 
     // =========================================================================
     // 0. Forced FLAT (bypass anti-churn)

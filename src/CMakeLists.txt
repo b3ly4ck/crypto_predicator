@@ -14,7 +14,8 @@ add_library(recommender_core
     strategy/SweepReversalStrategy.cpp
     policy/PolicyAggregator.cpp
     quality/UserStateReader.cpp
-    quality/RiskQualityGates.cpp)
+    quality/RiskQualityGates.cpp
+    replay/ReplayDriver.cpp)
 
 target_include_directories(recommender_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")

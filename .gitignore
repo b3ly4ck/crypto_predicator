@@ -1,4 +1,13 @@
 build/
+build_release/
+build_asan/
+build_ubsan/
+build_msan/
+build_tsan/
+build_fuzz/
+build_valgrind/
+build_gcov/
+build_gcov_html/
 cmake-build-*/
 bin/
 lib/

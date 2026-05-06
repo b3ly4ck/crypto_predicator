@@ -14,7 +14,8 @@ add_executable(recommender_tests
     strategy/SweepReversalStrategyTest.cpp
     policy/PolicyAggregatorTest.cpp
     quality/UserStateReaderTest.cpp
-    quality/RiskQualityGatesTest.cpp)
+    quality/RiskQualityGatesTest.cpp
+    replay/ReplayDriverTest.cpp)
 
 # Путь к fixtures доступен в тестах как макрос TEST_FIXTURES_DIR
 target_compile_definitions(recommender_tests PRIVATE
