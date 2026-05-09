@@ -14,7 +14,9 @@
 #include "../store/CandleStore.h"
 #include "../store/LiquidityMap.h"
 #include "../strategy/IStrategy.h"
+#include "../strategy/FvgRebalanceStrategy.h"
 #include "../strategy/SweepReversalStrategy.h"
+#include "../strategy/TrendContinuationStrategy.h"
 
 #include <algorithm>
 #include <array>
@@ -23,6 +25,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -89,7 +92,12 @@ void ReplayDriver::run(const std::string& candles_file) {
     PolicyAggregator       policy(cfg_);
     RiskQualityGates       gates(cfg_);
     UserStateReader        user_reader(cfg_);
-    SweepReversalStrategy  sweep_strat;  // stateless — config comes via StrategyContext
+    SweepReversalStrategy       sweep_strat;  // stateless — config comes via StrategyContext
+    TrendContinuationStrategy   trend_strat;
+    FvgRebalanceStrategy        fvg_strat;
+    const std::array<const IStrategy*, 3> strategies = {
+        &sweep_strat, &trend_strat, &fvg_strat
+    };
 
     // Seed boredom gate so it doesn't block from t=0 (no structure event yet)
     // Sentinel (-1) means "never" — gate inactive until first event.
@@ -118,6 +126,7 @@ void ReplayDriver::run(const std::string& candles_file) {
     // ── Main loop ────────────────────────────────────────────────────────────
     for (const auto& candle : candles) {
         const std::string& tf = candle.timeframe;
+        std::optional<StructureEventType> entry_structure_trigger;
 
         // 1. Ingest candle into store (push uses candle.timeframe internally)
         store.push(candle);
@@ -139,8 +148,15 @@ void ReplayDriver::run(const std::string& candles_file) {
 
             // StructureEngine processes provisional swings too (it filters internally)
             const auto bos_events = struct_eng.on_swing(*swing, tf);
-            for ([[maybe_unused]] const auto& bos : bos_events) {
+            for (const auto& bos : bos_events) {
                 gates.on_structure_event(candle.open_time_ms);
+                if (tf == e_tf && bos.mode == BosMode::Loose) {
+                    if (bos.type == StructureEventType::BOS_Up) {
+                        entry_structure_trigger = StructureEventType::mBOS_Up;
+                    } else if (bos.type == StructureEventType::BOS_Down) {
+                        entry_structure_trigger = StructureEventType::mBOS_Down;
+                    }
+                }
             }
         }
 
@@ -192,12 +208,15 @@ void ReplayDriver::run(const std::string& candles_file) {
             active_levels,
             session_tag,
             candle.open_time_ms,
-            cfg_
+            cfg_,
+            entry_structure_trigger
         };
 
         std::vector<StrategySignal> signals;
-        if (auto sig = sweep_strat.evaluate(ctx)) {
-            signals.push_back(std::move(*sig));
+        for (const IStrategy* strategy : strategies) {
+            if (auto sig = strategy->evaluate(ctx)) {
+                signals.push_back(std::move(*sig));
+            }
         }
 
         // 12. Policy aggregation

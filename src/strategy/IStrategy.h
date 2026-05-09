@@ -27,6 +27,9 @@ struct StrategyContext {
     const std::string&                     session_tag;
     int64_t                                current_time_ms;
     const Config&                          config;
+    // Последний локальный entry-триггер структуры для текущего recalculation tick.
+    // В replay loose BOS на entry TF маппится в mBOS_Up/mBOS_Down (Rule R3/R10/R26).
+    std::optional<StructureEventType>      entry_structure_trigger = std::nullopt;
 };
 
 class IStrategy {

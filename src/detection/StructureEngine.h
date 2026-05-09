@@ -60,4 +60,7 @@ private:
 
     // Проверяет INVARIANT в debug-режиме
     static void check_invariant(const TfState& st);
+
+    // Recompute directional flags from current structural labels.
+    static void recompute_structure_flags(TfState& st);
 };

@@ -11,7 +11,9 @@ add_executable(recommender_tests
     features/FeatureEngineTest.cpp
     regime/RegimeDetectorTest.cpp
     session/SessionEngineTest.cpp
+    strategy/FvgRebalanceStrategyTest.cpp
     strategy/SweepReversalStrategyTest.cpp
+    strategy/TrendContinuationStrategyTest.cpp
     policy/PolicyAggregatorTest.cpp
     quality/UserStateReaderTest.cpp
     quality/RiskQualityGatesTest.cpp

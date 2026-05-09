@@ -48,6 +48,14 @@ void StructureEngine::check_invariant(const TfState& st)
     }
 }
 
+void StructureEngine::recompute_structure_flags(TfState& st)
+{
+    st.bullish_structure = st.last_hh.has_value() && st.last_hl.has_value() &&
+                           (st.last_hh.value() > st.last_hl.value());
+    st.bearish_structure = st.last_ll.has_value() && st.last_lh.has_value() &&
+                           (st.last_ll.value() < st.last_lh.value());
+}
+
 std::vector<BosDetected> StructureEngine::on_swing(const SwingPoint& swing,
                                                     const std::string& tf)
 {
@@ -81,15 +89,9 @@ std::vector<BosDetected> StructureEngine::on_swing(const SwingPoint& swing,
 
             st.last_hh = swing.price;
 
-            // Обновляем bullish_structure при наличии последнего HL
-            if (st.last_hl.has_value() && st.last_hh.value() > st.last_hl.value())
-                st.bullish_structure = true;
         } else {
             // LH сформирован (медвежий знак, R2)
             st.last_lh = swing.price;
-            // bearish_structure требует также последнего LL
-            if (st.last_ll.has_value() && st.last_ll.value() < swing.price)
-                st.bearish_structure = true;
         }
     } else {
         // Swing Low
@@ -112,16 +114,13 @@ std::vector<BosDetected> StructureEngine::on_swing(const SwingPoint& swing,
 
             st.last_ll = swing.price;
 
-            if (st.last_lh.has_value() && st.last_ll.value() < st.last_lh.value())
-                st.bearish_structure = true;
         } else {
             // HL сформирован (бычий знак, R1, R3)
             st.last_hl = swing.price;
-            if (st.last_hh.has_value() && st.last_hh.value() > swing.price)
-                st.bullish_structure = true;
         }
     }
 
+    recompute_structure_flags(st);
     check_invariant(st);
     return events;
 }

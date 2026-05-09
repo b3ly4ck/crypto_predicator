@@ -272,3 +272,68 @@ TEST(StructureEngine, get_state_tracks_labels)
     EXPECT_DOUBLE_EQ(state.last_ll.value(), 95.0);
     EXPECT_TRUE(state.bullish_structure);
 }
+
+// -----------------------------------------------------------------------------
+// Тест 9: bullish_structure сбрасывается, если отношение HH > HL перестало быть истинным
+//
+// Регрессия под replay: ранее флаг мог оставаться "липким" и нарушать assert-инвариант.
+// -----------------------------------------------------------------------------
+
+TEST(StructureEngine, bullish_flag_recomputed_when_hl_moves_above_hh)
+{
+    Config cfg = make_test_config("strict");
+    StructureEngine eng(cfg);
+
+    // Сформировать baseline и бычью структуру:
+    // LL=95, HH=100, HL=97 => bullish=true (100 > 97)
+    eng.on_swing(make_clean_swing(false, 95.0, "5m", 100), "5m");
+    eng.on_swing(make_clean_swing(true,  100.0, "5m", 200), "5m");
+    eng.on_swing(make_clean_swing(false, 97.0, "5m", 300), "5m");
+
+    auto state = eng.get_state("5m");
+    ASSERT_TRUE(state.bullish_structure);
+    ASSERT_TRUE(state.last_hh.has_value());
+    ASSERT_TRUE(state.last_hl.has_value());
+    EXPECT_GT(state.last_hh.value(), state.last_hl.value());
+
+    // Обновляем HL выше HH (без пробоя LL) => HH > HL становится ложным.
+    // После пересчёта флаг bullish_structure обязан сброситься.
+    eng.on_swing(make_clean_swing(false, 101.0, "5m", 400), "5m");
+
+    state = eng.get_state("5m");
+    ASSERT_TRUE(state.last_hh.has_value());
+    ASSERT_TRUE(state.last_hl.has_value());
+    EXPECT_LE(state.last_hh.value(), state.last_hl.value());
+    EXPECT_FALSE(state.bullish_structure);
+}
+
+// -----------------------------------------------------------------------------
+// Тест 10: bearish_structure сбрасывается, если отношение LL < LH перестало быть истинным
+// -----------------------------------------------------------------------------
+
+TEST(StructureEngine, bearish_flag_recomputed_when_lh_moves_below_ll)
+{
+    Config cfg = make_test_config("strict");
+    StructureEngine eng(cfg);
+
+    // Baseline LL=100, baseline HH=105
+    eng.on_swing(make_clean_swing(false, 100.0, "5m", 100), "5m");
+    eng.on_swing(make_clean_swing(true,  105.0, "5m", 200), "5m");
+
+    // LH=103 => bearish=true (100 < 103)
+    eng.on_swing(make_clean_swing(true, 103.0, "5m", 300), "5m");
+    auto state = eng.get_state("5m");
+    ASSERT_TRUE(state.bearish_structure);
+    ASSERT_TRUE(state.last_ll.has_value());
+    ASSERT_TRUE(state.last_lh.has_value());
+    EXPECT_LT(state.last_ll.value(), state.last_lh.value());
+
+    // Новый LH=95 (ниже LL) => LL < LH становится ложным, bearish должен сброситься.
+    eng.on_swing(make_clean_swing(true, 95.0, "5m", 400), "5m");
+
+    state = eng.get_state("5m");
+    ASSERT_TRUE(state.last_ll.has_value());
+    ASSERT_TRUE(state.last_lh.has_value());
+    EXPECT_GE(state.last_ll.value(), state.last_lh.value());
+    EXPECT_FALSE(state.bearish_structure);
+}

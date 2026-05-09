@@ -11,7 +11,9 @@ add_library(recommender_core
     features/ATRCalculator.cpp
     features/FeatureEngine.cpp
     regime/RegimeDetector.cpp
+    strategy/FvgRebalanceStrategy.cpp
     strategy/SweepReversalStrategy.cpp
+    strategy/TrendContinuationStrategy.cpp
     policy/PolicyAggregator.cpp
     quality/UserStateReader.cpp
     quality/RiskQualityGates.cpp

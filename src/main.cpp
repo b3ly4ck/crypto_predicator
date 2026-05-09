@@ -6,7 +6,6 @@
 
 #include "config/Config.h"
 
-// ── Pipeline components ──────────────────────────────────────────────────────
 #include "detection/FvgDetector.h"
 #include "detection/StructureEngine.h"
 #include "detection/SwingDetector.h"
@@ -30,9 +29,6 @@
 #include <thread>
 #include <vector>
 
-// ── Logger ────────────────────────────────────────────────────────────────────
-// Minimal in-process logger; a proper async logger is Phase 7 scope.
-
 namespace Logger {
 
 static std::string g_level = "info";
@@ -47,8 +43,6 @@ void debug(const std::string& msg) {
 void error(const std::string& msg) { std::cerr << "[ERROR] " << msg << '\n'; }
 
 }  // namespace Logger
-
-// ── Argument helpers ──────────────────────────────────────────────────────────
 
 static std::string find_arg(int argc, char* argv[], const char* flag)
 {
@@ -66,8 +60,6 @@ static std::string format_tf_stack(const std::vector<TimeframeEntry>& tfs)
     }
     return s + "]";
 }
-
-// ── Replay mode ───────────────────────────────────────────────────────────────
 
 static int run_replay(const Config& cfg, const std::string& candles_file)
 {
@@ -88,8 +80,6 @@ static int run_replay(const Config& cfg, const std::string& candles_file)
 
     return 0;
 }
-
-// ── Live event-loop stub ──────────────────────────────────────────────────────
 
 static int run_live(const Config& cfg)
 {
@@ -131,8 +121,6 @@ static int run_live(const Config& cfg)
 
     return 0;
 }
-
-// ── main ──────────────────────────────────────────────────────────────────────
 
 int main(int argc, char* argv[])
 {
