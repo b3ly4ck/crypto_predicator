@@ -6,8 +6,8 @@
 //   3. structure.bullish_structure == true (HTF bias bullish на direction TF)
 //   4. Найти swept SSL/EQL/PDL в discount зоне (features.in_discount)
 //   5. Sweep depth верифицирован: level.sweep_depth_atr >= config.minor_sweep_atr_mult
-//   6. Хотя бы одно подтверждение: bullish_structure / FVG_Bull зона
-//   7. Confidence = base 0.4 + 0.2 за каждое доп. подтверждение, cap 1.0
+//   6. mBOS подтверждение опционально: без него сигнал остаётся допустимым
+//   7. Confidence = 0.35 base +0.2 за mBOS +0.15 за FVG, cap 1.0
 //
 // Логика R2 (SHORT) — зеркально через BSL/EQH/PDH + premium + bearish_structure.
 
@@ -44,6 +44,8 @@ private:
     // Есть ли активная bearish FVG
     static bool has_active_bear_fvg(const std::vector<Zone>& zones);
 
-    // Confidence = min(0.4 + 0.2 * n_extra_confirmations, 1.0)
-    static double compute_confidence(int extra_confirmations);
+    static bool has_entry_mbos(const StrategyContext& ctx, StructureEventType type);
+
+    // Confidence = min(0.35 + 0.2*mBOS + 0.15*FVG, 1.0)
+    static double compute_confidence(bool has_mbos, bool has_fvg);
 };

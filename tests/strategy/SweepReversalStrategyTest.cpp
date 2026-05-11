@@ -255,7 +255,7 @@ TEST(SweepReversalStrategy, long_signal_on_ssl_sweep_in_discount)
     ASSERT_TRUE(sig.has_value());
     EXPECT_EQ(sig->action,     Action::Long);
     EXPECT_EQ(sig->setup_kind, SetupKind::Sweep);
-    EXPECT_NEAR(sig->confidence, 0.4, 1e-9);  // base, без доп. подтверждений
+    EXPECT_NEAR(sig->confidence, 0.35, 1e-9);  // base, mBOS/FVG опциональны
     EXPECT_EQ(sig->strategy_id, "sweep_reversal");
     EXPECT_EQ(sig->generated_at_ms, 12345LL);
     // Самопроверка 4: rationale содержит "Rule R1"
@@ -305,7 +305,7 @@ TEST(SweepReversalStrategy, short_signal_on_bsl_sweep_in_premium)
     ASSERT_TRUE(sig.has_value());
     EXPECT_EQ(sig->action,     Action::Short);
     EXPECT_EQ(sig->setup_kind, SetupKind::Sweep);
-    EXPECT_NEAR(sig->confidence, 0.4, 1e-9);
+    EXPECT_NEAR(sig->confidence, 0.35, 1e-9);
     // Самопроверка 4: rationale содержит "Rule R2"
     EXPECT_NE(sig->rationale.find("Rule R2"), std::string::npos);
 }
@@ -331,7 +331,7 @@ TEST(SweepReversalStrategy, nullopt_when_neutral_structure)
 }
 
 // ---------------------------------------------------------------------------
-// Тест: confidence += 0.2 за каждое доп. подтверждение
+// Тест: confidence += 0.15 за FVG подтверждение
 // ---------------------------------------------------------------------------
 
 TEST(SweepReversalStrategy, confidence_increases_with_fvg_confirmation)
@@ -343,7 +343,7 @@ TEST(SweepReversalStrategy, confidence_increases_with_fvg_confirmation)
     std::vector<LiquidityLevel> levels = {make_ssl_level(90.0)};
     const std::string session = "LO";
 
-    // Без FVG → confidence = 0.4
+    // Без FVG → confidence = 0.35
     {
         std::vector<Zone> no_zones;
         SweepReversalStrategy s;
@@ -351,10 +351,10 @@ TEST(SweepReversalStrategy, confidence_increases_with_fvg_confirmation)
                             no_zones, levels, session, 0LL, cfg};
         const auto sig = s.evaluate(ctx);
         ASSERT_TRUE(sig.has_value());
-        EXPECT_NEAR(sig->confidence, 0.4, 1e-9);
+        EXPECT_NEAR(sig->confidence, 0.35, 1e-9);
     }
 
-    // С FVG_Bull → confidence = 0.6
+    // С FVG_Bull → confidence = 0.5
     {
         std::vector<Zone> zones_fvg = {make_bull_fvg_zone()};
         SweepReversalStrategy s;
@@ -362,15 +362,15 @@ TEST(SweepReversalStrategy, confidence_increases_with_fvg_confirmation)
                             zones_fvg, levels, session, 0LL, cfg};
         const auto sig = s.evaluate(ctx);
         ASSERT_TRUE(sig.has_value());
-        EXPECT_NEAR(sig->confidence, 0.6, 1e-9);
+        EXPECT_NEAR(sig->confidence, 0.5, 1e-9);
     }
 }
 
 // ---------------------------------------------------------------------------
-// Тест: confidence += 0.2 за LoE pass
+// Тест: LoE больше не меняет confidence sweep-сигнала
 // ---------------------------------------------------------------------------
 
-TEST(SweepReversalStrategy, confidence_increases_with_loe_pass)
+TEST(SweepReversalStrategy, confidence_ignores_loe_pass)
 {
     Config cfg              = make_test_config();
     CandleStore store(cfg);
@@ -387,34 +387,34 @@ TEST(SweepReversalStrategy, confidence_increases_with_loe_pass)
     const auto sig = s.evaluate(ctx);
 
     ASSERT_TRUE(sig.has_value());
-    EXPECT_NEAR(sig->confidence, 0.6, 1e-9);  // base 0.4 + 0.2 LoE
+    EXPECT_NEAR(sig->confidence, 0.35, 1e-9);
 }
 
 // ---------------------------------------------------------------------------
-// Тест: confidence capped at 1.0
+// Тест: confidence += 0.2 за mBOS и += 0.15 за FVG
 // ---------------------------------------------------------------------------
 
-TEST(SweepReversalStrategy, confidence_capped_at_1)
+TEST(SweepReversalStrategy, confidence_increases_with_mbos_and_fvg)
 {
     Config cfg              = make_test_config();
     CandleStore store(cfg);
-    // loe_pass + hidden_div_bull + 2 swept SSL (>1 → ещё +0.2) + FVG → 4 extra conf
     auto features           = make_features(0.3, /*loe_pass=*/true, 100.0,
                                             /*hidden_bull=*/true);
     auto structure          = bullish_state();
     std::vector<Zone> zones = {make_bull_fvg_zone()};
-    // 2 SSL уровня → extra_confirmations +1 (swept_ssl.size() > 1)
     std::vector<LiquidityLevel> levels = {make_ssl_level(90.0), make_ssl_level(88.0)};
     const std::string session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::TrendUp, structure,
-                        zones, levels, session, 0LL, cfg};
+                        zones, levels, session, 0LL, cfg,
+                        StructureEventType::mBOS_Up};
     const auto sig = s.evaluate(ctx);
 
     ASSERT_TRUE(sig.has_value());
-    // 4 extra conf → 0.4 + 0.8 = 1.2 → capped at 1.0
-    EXPECT_NEAR(sig->confidence, 1.0, 1e-9);
+    EXPECT_NEAR(sig->confidence, 0.7, 1e-9);
+    EXPECT_NE(sig->rationale.find("[mBOS_Up]"), std::string::npos);
+    EXPECT_NE(sig->rationale.find("[FVG_Bull]"), std::string::npos);
 }
 
 // ---------------------------------------------------------------------------
@@ -460,7 +460,7 @@ TEST(SweepReversalStrategy, short_confidence_increases_with_bear_fvg)
 
     ASSERT_TRUE(sig.has_value());
     EXPECT_EQ(sig->action, Action::Short);
-    EXPECT_NEAR(sig->confidence, 0.6, 1e-9);  // base 0.4 + 0.2 FVG_Bear
+    EXPECT_NEAR(sig->confidence, 0.5, 1e-9);  // base 0.35 + 0.15 FVG_Bear
 }
 
 // ---------------------------------------------------------------------------

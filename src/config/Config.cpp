@@ -58,6 +58,15 @@ std::map<std::string, bool> parse_bool_map(const YAML::Node& node)
     return result;
 }
 
+// Вспомогательный парсинг map<string, int>
+std::map<std::string, int> parse_int_map(const YAML::Node& node)
+{
+    std::map<std::string, int> result;
+    for (auto it = node.begin(); it != node.end(); ++it)
+        result[it->first.as<std::string>()] = it->second.as<int>(0);
+    return result;
+}
+
 // Дефолтные bos_mode_by_role (Rule R10)
 std::map<std::string, std::string> default_bos_mode()
 {
@@ -97,6 +106,16 @@ std::map<std::string, bool> default_pattern_toggles()
         {"three_tap",          false},
         {"stop_hunt",          false},
         {"turtle_soup",        false}
+    };
+}
+
+std::map<std::string, int> default_warmup_bars()
+{
+    return {
+        {"context",   20},
+        {"direction", 30},
+        {"trigger",   40},
+        {"entry",     50}
     };
 }
 
@@ -203,6 +222,9 @@ Config Config::load(const std::string& path)
 
     // --- Warm-up ---
     cfg.warmup_bars_required = y["warmup_bars_required"].as<int>(50);
+    cfg.warmup_bars_by_role = y["warmup_bars"]
+        ? parse_int_map(y["warmup_bars"])
+        : default_warmup_bars();
 
     // --- Exchange ---
     if (y["exchange"]) {
@@ -298,6 +320,13 @@ std::vector<std::string> Config::validate() const
     // 10. warmup_bars_required >= 10
     if (warmup_bars_required < 10)
         errors.emplace_back("Config error: warmup_bars_required must be >= 10");
+
+    for (const auto& [role, bars] : warmup_bars_by_role) {
+        if (kValidRoles.find(role) == kValidRoles.end())
+            errors.push_back("Config error: unsupported warmup role: " + role);
+        if (bars < 10)
+            errors.push_back("Config error: warmup_bars." + role + " must be >= 10");
+    }
 
     // 11. confidence_delta_for_flip в [0.0, 1.0]
     if (confidence_delta_for_flip < 0.0 || confidence_delta_for_flip > 1.0)

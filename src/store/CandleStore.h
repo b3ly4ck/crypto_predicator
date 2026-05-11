@@ -29,7 +29,7 @@ public:
     // Количество накопленных свечей для TF
     size_t bar_count(const std::string& tf) const;
 
-    // Прогрев конкретного TF: size(tf) >= warmup_bars_required (Rule R27)
+    // Прогрев конкретного TF: size(tf) >= min_bars для роли TF (Rule R27)
     bool is_warmed_up(const std::string& tf) const;
 
     // Все сконфигурированные TF прошли прогрев (используется Policy)
@@ -57,4 +57,7 @@ private:
 
     // Роль TF из конфига (пустая строка если TF не в списке)
     std::string role_for_tf(const std::string& tf) const;
+
+    // Минимум свечей для warmup по роли; fallback — legacy warmup_bars_required.
+    int warmup_bars_for_role(const std::string& role) const;
 };

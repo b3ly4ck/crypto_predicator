@@ -57,6 +57,14 @@ std::string CandleStore::role_for_tf(const std::string& tf) const
     return {};
 }
 
+int CandleStore::warmup_bars_for_role(const std::string& role) const
+{
+    const auto it = cfg_.warmup_bars_by_role.find(role);
+    if (it != cfg_.warmup_bars_by_role.end())
+        return it->second;
+    return cfg_.warmup_bars_required;
+}
+
 void CandleStore::push(const Candle& candle)
 {
     auto& buf = buffers_[candle.timeframe];
@@ -102,7 +110,9 @@ size_t CandleStore::bar_count(const std::string& tf) const
 
 bool CandleStore::is_warmed_up(const std::string& tf) const
 {
-    return bar_count(tf) >= static_cast<size_t>(cfg_.warmup_bars_required);
+    const std::string role = role_for_tf(tf);
+    const int required = warmup_bars_for_role(role);
+    return bar_count(tf) >= static_cast<size_t>(required);
 }
 
 bool CandleStore::is_ready() const

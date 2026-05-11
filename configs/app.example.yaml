@@ -10,7 +10,11 @@ timeframes:
   - { tf: "5m",  role: entry     }   # точка входа
 
 # ── Прогрев (Rule R27) ───────────────────────────────────────
-warmup_bars_required: 50
+warmup_bars:
+  context:   20                    # 4H: HTF bias без 200+ часов обязательного прогрева
+  direction: 30                    # 1H
+  trigger:   40                    # 15m
+  entry:     50                    # 5m
 
 # ── Детекция структуры ───────────────────────────────────────
 swing_window:        5                # 3 или 5 баров

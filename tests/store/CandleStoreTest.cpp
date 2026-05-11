@@ -73,6 +73,29 @@ TEST(CandleStoreTest, is_ready_false_before_warmup)
     EXPECT_FALSE(store.is_warmed_up("1H"));
 }
 
+TEST(CandleStoreTest, is_ready_uses_per_role_warmup_bars)
+{
+    Config cfg = make_test_config();
+    cfg.warmup_bars_by_role = {
+        {"context", 2}, {"direction", 3}, {"trigger", 4}, {"entry", 5}
+    };
+    CandleStore store(cfg);
+
+    for (int i = 0; i < 2; ++i) store.push(make_candle("4H", i));
+    for (int i = 0; i < 3; ++i) store.push(make_candle("1H", i));
+    for (int i = 0; i < 4; ++i) store.push(make_candle("15m", i));
+    for (int i = 0; i < 4; ++i) store.push(make_candle("5m", i));
+
+    EXPECT_TRUE(store.is_warmed_up("4H"));
+    EXPECT_TRUE(store.is_warmed_up("1H"));
+    EXPECT_TRUE(store.is_warmed_up("15m"));
+    EXPECT_FALSE(store.is_warmed_up("5m"));
+    EXPECT_FALSE(store.is_ready());
+
+    store.push(make_candle("5m", 4));
+    EXPECT_TRUE(store.is_ready());
+}
+
 TEST(CandleStoreTest, reset_tf_clears_single_tf)
 {
     Config cfg = make_test_config();

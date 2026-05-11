@@ -95,7 +95,8 @@ struct Config {
     double                     user_state_confidence_mult = 0.6;
 
     // --- Warm-up ---
-    int warmup_bars_required = 50;                              // Rule R27
+    int warmup_bars_required = 50;                              // Legacy fallback for Rule R27
+    std::map<std::string, int> warmup_bars_by_role;             // role -> min bars (Rule R27)
 
     // --- Exchange ---
     ExchangeConfig exchange;
