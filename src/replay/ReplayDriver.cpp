@@ -78,6 +78,7 @@ void ReplayDriver::run(const std::string& candles_file) {
 
     // Determine TF roles
     const std::string e_tf = entry_tf();
+    const std::string c_tf = context_tf();
     const std::string d_tf = direction_tf();
 
     // Initialise all pipeline components
@@ -180,7 +181,9 @@ void ReplayDriver::run(const std::string& candles_file) {
         if (tf != e_tf) continue;
 
         // 6. Feature snapshot (includes ATR, RSI, LoE, session, premium/discount)
-        const FeatureSnapshot features = feat_eng.compute(store, e_tf, session_eng);
+        FeatureSnapshot features = feat_eng.compute(store, e_tf, session_eng);
+        features.htf_bias = FeatureEngine::htf_bias_from_structure(
+            struct_eng.get_state(c_tf));
 
         // 7. Sweep detection — mark levels in LiquidityMap using current ATR
         (void)liq_map.try_mark_sweeps(candle.high, features.atr_14, tf,
@@ -265,6 +268,14 @@ std::string ReplayDriver::entry_tf() const {
     }
     if (!cfg_.timeframes.empty()) return cfg_.timeframes.back().tf;
     return "5m";
+}
+
+std::string ReplayDriver::context_tf() const {
+    for (const auto& tfe : cfg_.timeframes) {
+        if (tfe.role == "context") return tfe.tf;
+    }
+    if (!cfg_.timeframes.empty()) return cfg_.timeframes.front().tf;
+    return "4H";
 }
 
 std::string ReplayDriver::direction_tf() const {

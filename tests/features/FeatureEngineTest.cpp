@@ -246,3 +246,27 @@ TEST(FeatureEngine, loe_mode_by_role_overrides_global) {
     const auto snap = fe.compute(store, "5m", sess);
     EXPECT_FALSE(snap.loe_pass) << "role override to energy should give false";
 }
+
+TEST(FeatureEngine, htf_bias_from_bullish_context_structure) {
+    StructureEngine::StructureState st{};
+    st.bullish_structure = true;
+    st.bearish_structure = false;
+
+    EXPECT_EQ(FeatureEngine::htf_bias_from_structure(st), HtfBias::Bullish);
+}
+
+TEST(FeatureEngine, htf_bias_from_bearish_context_structure) {
+    StructureEngine::StructureState st{};
+    st.bullish_structure = false;
+    st.bearish_structure = true;
+
+    EXPECT_EQ(FeatureEngine::htf_bias_from_structure(st), HtfBias::Bearish);
+}
+
+TEST(FeatureEngine, htf_bias_is_neutral_when_context_structure_is_ambiguous) {
+    StructureEngine::StructureState st{};
+    st.bullish_structure = true;
+    st.bearish_structure = true;
+
+    EXPECT_EQ(FeatureEngine::htf_bias_from_structure(st), HtfBias::Neutral);
+}

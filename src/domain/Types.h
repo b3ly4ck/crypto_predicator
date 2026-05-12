@@ -93,6 +93,12 @@ enum class SessionTag {
     OffSession     // вне всех KZ
 };
 
+enum class HtfBias {
+    Bullish,
+    Bearish,
+    Neutral
+};
+
 struct Candle {
     int64_t     open_time_ms;
     int64_t     close_time_ms;
@@ -179,6 +185,9 @@ struct FeatureSnapshot {
 
     // --- Warmup (Rule R27) ---
     bool    is_warmed_up;       // true если store.is_ready() на момент вычисления
+
+    // --- HTF Bias (Rules R1-R5) ---
+    HtfBias htf_bias = HtfBias::Neutral;
 };
 
 struct StrategySignal {

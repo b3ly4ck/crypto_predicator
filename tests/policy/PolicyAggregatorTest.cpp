@@ -32,7 +32,8 @@ static Config make_test_config()
 
 static FeatureSnapshot make_features(double eq_pos = 0.3,
                                      bool   in_discount = true,
-                                     bool   in_premium  = false)
+                                     bool   in_premium  = false,
+                                     HtfBias htf_bias   = HtfBias::Neutral)
 {
     FeatureSnapshot f{};
     f.eq_position       = eq_pos;
@@ -48,6 +49,7 @@ static FeatureSnapshot make_features(double eq_pos = 0.3,
     f.in_killzone       = true;
     f.computed_at_ms    = 0;
     f.data_staleness_ms = 0;
+    f.htf_bias          = htf_bias;
     return f;
 }
 
@@ -361,33 +363,50 @@ TEST(PolicyAggregator, pattern_ids_contains_all_signal_patterns)
 // Тест: context_alignment
 // ---------------------------------------------------------------------------
 
-TEST(PolicyAggregator, context_alignment_aligned_when_long_in_trend_up)
+TEST(PolicyAggregator, context_alignment_aligned_when_long_matches_bullish_htf_bias)
 {
     Config cfg = make_test_config();
     PolicyAggregator policy(cfg);
 
-    auto features = make_features(0.3, true, false);
+    auto features = make_features(0.3, true, false, HtfBias::Bullish);
     auto last     = make_last_rec(Action::Flat, 0.0);
     std::vector<StrategySignal> signals = {make_signal(Action::Long, 0.8)};
 
     const auto rec = policy.aggregate(signals, features, Regime::TrendUp, last, 0LL);
 
     EXPECT_EQ(rec.context_alignment, "aligned");
+    EXPECT_NEAR(rec.confidence, 0.92, 1e-9);
 }
 
-TEST(PolicyAggregator, context_alignment_counter_when_long_in_trend_down)
+TEST(PolicyAggregator, context_alignment_counter_when_long_opposes_bearish_htf_bias)
 {
     Config cfg = make_test_config();
     PolicyAggregator policy(cfg);
 
     // discount → Long не заблокирован OTE
-    auto features = make_features(0.3, true, false);
+    auto features = make_features(0.3, true, false, HtfBias::Bearish);
     auto last     = make_last_rec(Action::Flat, 0.0);
     std::vector<StrategySignal> signals = {make_signal(Action::Long, 0.8)};
 
     const auto rec = policy.aggregate(signals, features, Regime::TrendDown, last, 0LL);
 
     EXPECT_EQ(rec.context_alignment, "counter");
+    EXPECT_NEAR(rec.confidence, 0.56, 1e-9);
+}
+
+TEST(PolicyAggregator, context_alignment_neutral_when_htf_bias_is_neutral)
+{
+    Config cfg = make_test_config();
+    PolicyAggregator policy(cfg);
+
+    auto features = make_features(0.3, true, false, HtfBias::Neutral);
+    auto last     = make_last_rec(Action::Flat, 0.0);
+    std::vector<StrategySignal> signals = {make_signal(Action::Long, 0.8)};
+
+    const auto rec = policy.aggregate(signals, features, Regime::TrendUp, last, 0LL);
+
+    EXPECT_EQ(rec.context_alignment, "neutral");
+    EXPECT_NEAR(rec.confidence, 0.8, 1e-9);
 }
 
 // ---------------------------------------------------------------------------

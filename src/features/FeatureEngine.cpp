@@ -12,6 +12,16 @@
 
 FeatureEngine::FeatureEngine(const Config& config) : cfg_(config) {}
 
+HtfBias FeatureEngine::htf_bias_from_structure(
+    const StructureEngine::StructureState& structure)
+{
+    if (structure.bullish_structure && !structure.bearish_structure)
+        return HtfBias::Bullish;
+    if (structure.bearish_structure && !structure.bullish_structure)
+        return HtfBias::Bearish;
+    return HtfBias::Neutral;
+}
+
 // ── Internal helpers ───────────────────────────────────────────────────────
 
 double FeatureEngine::compute_atr(const std::vector<Candle>& candles, int period) const {

@@ -35,6 +35,7 @@ private:
 
     // Helpers for TF role lookup
     [[nodiscard]] std::string entry_tf()     const;
+    [[nodiscard]] std::string context_tf()   const;
     [[nodiscard]] std::string direction_tf() const;
 
     // Output path: artifacts/replay_{unix_ts}.jsonl

@@ -2,6 +2,7 @@
 // Реализует: Rules R6 (LoE bars), R25 (LoE energy), R15 (divergence modifier)
 
 #include "config/Config.h"
+#include "detection/StructureEngine.h"
 #include "domain/Types.h"
 #include "store/CandleStore.h"
 #include "session/SessionEngine.h"
@@ -17,6 +18,10 @@ public:
     FeatureSnapshot compute(const CandleStore&   store,
                             const std::string&   entry_tf,
                             const SessionEngine& session) const;
+
+    // Rules R1-R5: HTF bias comes from the context timeframe structure.
+    static HtfBias htf_bias_from_structure(
+        const StructureEngine::StructureState& structure);
 
 private:
     const Config& cfg_;

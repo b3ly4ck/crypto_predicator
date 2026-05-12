@@ -55,15 +55,23 @@ std::string PolicyAggregator::pattern_id_str(const StrategySignal& sig)
     return kind + "@" + sig.tf_trigger;
 }
 
-std::string PolicyAggregator::context_alignment(Action action, Regime regime)
+std::string PolicyAggregator::context_alignment(Action action, HtfBias htf_bias)
 {
-    if ((action == Action::Long  && regime == Regime::TrendUp)   ||
-        (action == Action::Short && regime == Regime::TrendDown))
+    if ((action == Action::Long  && htf_bias == HtfBias::Bullish) ||
+        (action == Action::Short && htf_bias == HtfBias::Bearish))
         return "aligned";
-    if ((action == Action::Long  && regime == Regime::TrendDown) ||
-        (action == Action::Short && regime == Regime::TrendUp))
+    if ((action == Action::Long  && htf_bias == HtfBias::Bearish) ||
+        (action == Action::Short && htf_bias == HtfBias::Bullish))
         return "counter";
     return "neutral";
+}
+
+double PolicyAggregator::alignment_confidence_mult(Action action, HtfBias htf_bias)
+{
+    const std::string alignment = context_alignment(action, htf_bias);
+    if (alignment == "aligned") return 1.15;
+    if (alignment == "counter") return 0.7;
+    return 1.0;
 }
 
 Recommendation PolicyAggregator::make_forced_flat(
@@ -227,7 +235,13 @@ Recommendation PolicyAggregator::aggregate(
     // 2. Выбрать лучший сигнал
     // =========================================================================
 
-    const StrategySignal& best = resolve_best(signals, current_time_ms);
+    std::vector<StrategySignal> adjusted_signals = signals;
+    for (auto& signal : adjusted_signals) {
+        const double mult = alignment_confidence_mult(signal.action, features.htf_bias);
+        signal.confidence = std::min(signal.confidence * mult, 1.0);
+    }
+
+    const StrategySignal& best = resolve_best(adjusted_signals, current_time_ms);
 
     // =========================================================================
     // 3. Rule R5: OTE gate
@@ -264,7 +278,7 @@ Recommendation PolicyAggregator::aggregate(
 
     // Собрать pattern_ids всех сигналов (POLICY_TTL_LOGIC.md)
     std::vector<std::string> pattern_ids;
-    for (const auto& s : signals)
+    for (const auto& s : adjusted_signals)
         pattern_ids.push_back(pattern_id_str(s));
 
     Recommendation rec{};
@@ -275,7 +289,7 @@ Recommendation PolicyAggregator::aggregate(
     rec.rationale         = best.rationale;
     rec.session_tag       = features.session_tag;
     rec.pattern_ids       = std::move(pattern_ids);
-    rec.context_alignment = context_alignment(best.action, regime);
+    rec.context_alignment = context_alignment(best.action, features.htf_bias);
     rec.quality_flags     = {};
     rec.generated_at_ms   = current_time_ms;
     rec.symbol            = cfg_.symbols.empty() ? "" : cfg_.symbols.front();

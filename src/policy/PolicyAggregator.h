@@ -43,8 +43,10 @@ private:
     const StrategySignal& resolve_best(const std::vector<StrategySignal>& signals,
                                        int64_t                            current_time_ms) const;
 
-    // Контекстная согласованность signal с текущим режимом
-    static std::string context_alignment(Action action, Regime regime);
+    // Контекстная согласованность signal с HTF bias (Rules R1-R5)
+    static std::string context_alignment(Action action, HtfBias htf_bias);
+
+    static double alignment_confidence_mult(Action action, HtfBias htf_bias);
 
     // Строка вида "Sweep@5m" для pattern_ids
     static std::string pattern_id_str(const StrategySignal& sig);
