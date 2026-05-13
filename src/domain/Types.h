@@ -215,6 +215,8 @@ struct Recommendation {
     std::string              symbol;
     std::string              tf_trigger;           // TF на котором возник сигнал
     Regime                   regime;               // текущий режим рынка
+    /// Победивший сетап после aggregate (для Quality Gates: Rule R5 / FVG rebalance).
+    SetupKind                setup_kind = SetupKind::Unknown;
 };
 
 struct MarketContext {

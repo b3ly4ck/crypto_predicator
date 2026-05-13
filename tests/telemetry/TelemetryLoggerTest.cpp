@@ -62,6 +62,13 @@ TEST(TelemetryLoggerTest, write_3_recommendations)
     const std::string path   = dir + "/" + date + ".jsonl";
 
     EXPECT_EQ(count_valid_jsonl_lines(path), 3);
+
+    std::ifstream f(path);
+    std::string line;
+    ASSERT_TRUE(std::getline(f, line));
+    const auto j = nlohmann::json::parse(line);
+    EXPECT_EQ(j["type"], "recommendation");
+    EXPECT_EQ(j["data"]["setup_kind"], "Unknown");
 }
 
 // 2. Повторный запуск (файл уже существует) — дописывает, не перезаписывает

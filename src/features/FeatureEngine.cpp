@@ -19,6 +19,20 @@ HtfBias FeatureEngine::htf_bias_from_structure(
         return HtfBias::Bullish;
     if (structure.bearish_structure && !structure.bullish_structure)
         return HtfBias::Bearish;
+    if (structure.bullish_structure && structure.bearish_structure) {
+        const int64_t tb = structure.last_touch_bullish_ms;
+        const int64_t te = structure.last_touch_bearish_ms;
+        if (tb < 0 && te < 0)
+            return HtfBias::Neutral;
+        if (tb < 0)
+            return HtfBias::Bearish;
+        if (te < 0)
+            return HtfBias::Bullish;
+        if (tb > te)
+            return HtfBias::Bullish;
+        if (te > tb)
+            return HtfBias::Bearish;
+    }
     return HtfBias::Neutral;
 }
 
@@ -250,7 +264,9 @@ SessionTag FeatureEngine::session_tag_from_string(const std::string& s) {
 
 FeatureSnapshot FeatureEngine::compute(const CandleStore&   store,
                                        const std::string&   entry_tf,
-                                       const SessionEngine& session) const {
+                                       const SessionEngine& session,
+                                       const StructureEngine::StructureState*
+                                           direction_structure_for_pd) const {
     FeatureSnapshot snap{};
 
     const auto candles = store.get_recent(entry_tf, kMaxLookback);
@@ -299,12 +315,34 @@ FeatureSnapshot FeatureEngine::compute(const CandleStore&   store,
     snap.rsi_classic_div_bear = detect_classic_divergence_bear(candles, snap.rsi_14);
 
     // ── Premium / Discount (Rule R5) ──────────────────────────────────────
-    double rng_low  = last.low;
-    double rng_high = last.high;
-    for (const auto& c : candles) {
-        if (c.low  < rng_low)  rng_low  = c.low;
-        if (c.high > rng_high) rng_high = c.high;
+    double rng_low;
+    double rng_high;
+    bool   used_structure_pd = false;
+
+    if (direction_structure_for_pd != nullptr) {
+        const auto& st = *direction_structure_for_pd;
+        if (st.bullish_structure && st.last_hl.has_value() && st.last_hh.has_value()) {
+            rng_low  = std::min(st.last_hl.value(), st.last_hh.value());
+            rng_high = std::max(st.last_hl.value(), st.last_hh.value());
+            used_structure_pd = (rng_high > rng_low);
+        } else if (st.bearish_structure && st.last_ll.has_value() && st.last_lh.has_value()) {
+            rng_low  = std::min(st.last_ll.value(), st.last_lh.value());
+            rng_high = std::max(st.last_ll.value(), st.last_lh.value());
+            used_structure_pd = (rng_high > rng_low);
+        }
     }
+
+    if (!used_structure_pd) {
+        rng_low  = last.low;
+        rng_high = last.high;
+        for (const auto& c : candles) {
+            if (c.low < rng_low)
+                rng_low = c.low;
+            if (c.high > rng_high)
+                rng_high = c.high;
+        }
+    }
+
     if (rng_high > rng_low) {
         snap.eq_position = PremiumDiscountCalc::compute_eq_position(
             last.close, rng_low, rng_high);

@@ -1,5 +1,7 @@
 #include "strategy/SweepReversalStrategy.h"
+
 #include <gtest/gtest.h>
+#include <vector>
 
 static Config make_test_config()
 {
@@ -148,13 +150,14 @@ TEST(SweepReversalStrategy, returns_nullopt_on_warmup)
     CandleStore store(cfg);
     auto features           = make_features(0.3);
     auto structure          = bullish_state();
-    std::vector<Zone> zones = {};
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0)};
-    const std::string session = "LO";
+    std::vector<Zone>           zones   = {};
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0)};
+    const std::string           session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::Warmup, structure,
-                        zones, levels, session, 0LL, cfg};
+                        zones, active, swept, session, 0LL, cfg};
     EXPECT_FALSE(s.evaluate(ctx).has_value());
 }
 
@@ -164,13 +167,14 @@ TEST(SweepReversalStrategy, returns_nullopt_on_low_liq)
     CandleStore store(cfg);
     auto features           = make_features(0.3);
     auto structure          = bullish_state();
-    std::vector<Zone> zones;
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0)};
-    const std::string session = "LO";
+    std::vector<Zone>           zones;
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0)};
+    const std::string           session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::LowLiq, structure,
-                        zones, levels, session, 0LL, cfg};
+                        zones, active, swept, session, 0LL, cfg};
     EXPECT_FALSE(s.evaluate(ctx).has_value());
 }
 
@@ -180,13 +184,14 @@ TEST(SweepReversalStrategy, returns_nullopt_on_high_vol)
     CandleStore store(cfg);
     auto features           = make_features(0.3);
     auto structure          = bullish_state();
-    std::vector<Zone> zones;
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0)};
-    const std::string session = "LO";
+    std::vector<Zone>           zones;
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0)};
+    const std::string           session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::HighVol, structure,
-                        zones, levels, session, 0LL, cfg};
+                        zones, active, swept, session, 0LL, cfg};
     EXPECT_FALSE(s.evaluate(ctx).has_value());
 }
 
@@ -201,13 +206,14 @@ TEST(SweepReversalStrategy, returns_nullopt_when_toggle_disabled)
     CandleStore store(cfg);
     auto features           = make_features(0.3);
     auto structure          = bullish_state();
-    std::vector<Zone> zones;
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0)};
-    const std::string session = "LO";
+    std::vector<Zone>           zones;
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0)};
+    const std::string           session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::TrendUp, structure,
-                        zones, levels, session, 0LL, cfg};
+                        zones, active, swept, session, 0LL, cfg};
     EXPECT_FALSE(s.evaluate(ctx).has_value());
 }
 
@@ -222,13 +228,14 @@ TEST(SweepReversalStrategy, nullopt_when_no_swept_levels)
     auto features           = make_features(0.3);
     auto structure          = bullish_state();
     std::vector<Zone> zones;
-    // SSL не снят
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0, "5m", /*swept=*/false)};
+    // SSL не снят → только в active, swept пуст
+    std::vector<LiquidityLevel> active = {make_ssl_level(90.0, "5m", /*swept=*/false)};
+    std::vector<LiquidityLevel> swept;
     const std::string session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::TrendUp, structure,
-                        zones, levels, session, 0LL, cfg};
+                        zones, active, swept, session, 0LL, cfg};
     EXPECT_FALSE(s.evaluate(ctx).has_value());
 }
 
@@ -244,12 +251,13 @@ TEST(SweepReversalStrategy, long_signal_on_ssl_sweep_in_discount)
     auto features           = make_features(0.3);
     auto structure          = bullish_state();
     std::vector<Zone> zones;
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0)};
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0)};
     const std::string session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::TrendUp, structure,
-                        zones, levels, session, 12345LL, cfg};
+                        zones, active, swept, session, 12345LL, cfg};
     const auto sig = s.evaluate(ctx);
 
     ASSERT_TRUE(sig.has_value());
@@ -273,12 +281,13 @@ TEST(SweepReversalStrategy, nullopt_when_ssl_sweep_in_premium)
     auto features           = make_features(0.7);  // premium
     auto structure          = bullish_state();
     std::vector<Zone> zones;
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0)};
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0)};
     const std::string session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::TrendUp, structure,
-                        zones, levels, session, 0LL, cfg};
+                        zones, active, swept, session, 0LL, cfg};
     EXPECT_FALSE(s.evaluate(ctx).has_value());
 }
 
@@ -294,12 +303,13 @@ TEST(SweepReversalStrategy, short_signal_on_bsl_sweep_in_premium)
     auto features           = make_features(0.75);
     auto structure          = bearish_state();
     std::vector<Zone> zones;
-    std::vector<LiquidityLevel> levels = {make_bsl_level(120.0)};
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_bsl_level(120.0)};
     const std::string session = "NYO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::TrendDown, structure,
-                        zones, levels, session, 99999LL, cfg};
+                        zones, active, swept, session, 99999LL, cfg};
     const auto sig = s.evaluate(ctx);
 
     ASSERT_TRUE(sig.has_value());
@@ -321,12 +331,13 @@ TEST(SweepReversalStrategy, nullopt_when_neutral_structure)
     auto features           = make_features(0.3);
     auto structure          = neutral_state();
     std::vector<Zone> zones;
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0)};
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0)};
     const std::string session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::Range, structure,
-                        zones, levels, session, 0LL, cfg};
+                        zones, active, swept, session, 0LL, cfg};
     EXPECT_FALSE(s.evaluate(ctx).has_value());
 }
 
@@ -340,7 +351,8 @@ TEST(SweepReversalStrategy, confidence_increases_with_fvg_confirmation)
     CandleStore store(cfg);
     auto features           = make_features(0.3);
     auto structure          = bullish_state();
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0)};
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0)};
     const std::string session = "LO";
 
     // Без FVG → confidence = 0.35
@@ -348,7 +360,7 @@ TEST(SweepReversalStrategy, confidence_increases_with_fvg_confirmation)
         std::vector<Zone> no_zones;
         SweepReversalStrategy s;
         StrategyContext ctx{store, features, Regime::TrendUp, structure,
-                            no_zones, levels, session, 0LL, cfg};
+                            no_zones, active, swept, session, 0LL, cfg};
         const auto sig = s.evaluate(ctx);
         ASSERT_TRUE(sig.has_value());
         EXPECT_NEAR(sig->confidence, 0.35, 1e-9);
@@ -359,7 +371,7 @@ TEST(SweepReversalStrategy, confidence_increases_with_fvg_confirmation)
         std::vector<Zone> zones_fvg = {make_bull_fvg_zone()};
         SweepReversalStrategy s;
         StrategyContext ctx{store, features, Regime::TrendUp, structure,
-                            zones_fvg, levels, session, 0LL, cfg};
+                            zones_fvg, active, swept, session, 0LL, cfg};
         const auto sig = s.evaluate(ctx);
         ASSERT_TRUE(sig.has_value());
         EXPECT_NEAR(sig->confidence, 0.5, 1e-9);
@@ -378,12 +390,13 @@ TEST(SweepReversalStrategy, confidence_ignores_loe_pass)
     auto features           = make_features(0.3, /*loe_pass=*/true);
     auto structure          = bullish_state();
     std::vector<Zone> zones;
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0)};
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0)};
     const std::string session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::TrendUp, structure,
-                        zones, levels, session, 0LL, cfg};
+                        zones, active, swept, session, 0LL, cfg};
     const auto sig = s.evaluate(ctx);
 
     ASSERT_TRUE(sig.has_value());
@@ -402,12 +415,13 @@ TEST(SweepReversalStrategy, confidence_increases_with_mbos_and_fvg)
                                             /*hidden_bull=*/true);
     auto structure          = bullish_state();
     std::vector<Zone> zones = {make_bull_fvg_zone()};
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0), make_ssl_level(88.0)};
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0), make_ssl_level(88.0)};
     const std::string session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::TrendUp, structure,
-                        zones, levels, session, 0LL, cfg,
+                        zones, active, swept, session, 0LL, cfg,
                         StructureEventType::mBOS_Up};
     const auto sig = s.evaluate(ctx);
 
@@ -430,12 +444,13 @@ TEST(SweepReversalStrategy, nullopt_when_sweep_depth_below_atr_mult)
     auto structure          = bullish_state();
     std::vector<Zone> zones;
     // depth_atr = 0.1 < minor_sweep_atr_mult (0.2) → уровень не проходит R11
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0, "5m", true, /*depth=*/0.1)};
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0, "5m", true, /*depth=*/0.1)};
     const std::string session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::TrendUp, structure,
-                        zones, levels, session, 0LL, cfg};
+                        zones, active, swept, session, 0LL, cfg};
     EXPECT_FALSE(s.evaluate(ctx).has_value());
 }
 
@@ -450,12 +465,13 @@ TEST(SweepReversalStrategy, short_confidence_increases_with_bear_fvg)
     auto features           = make_features(0.75);  // premium
     auto structure          = bearish_state();
     std::vector<Zone> zones_fvg = {make_bear_fvg_zone()};
-    std::vector<LiquidityLevel> levels = {make_bsl_level(120.0)};
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_bsl_level(120.0)};
     const std::string session = "NYO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::TrendDown, structure,
-                        zones_fvg, levels, session, 0LL, cfg};
+                        zones_fvg, active, swept, session, 0LL, cfg};
     const auto sig = s.evaluate(ctx);
 
     ASSERT_TRUE(sig.has_value());
@@ -474,12 +490,13 @@ TEST(SweepReversalStrategy, contributing_events_contains_swept_ssl)
     auto features           = make_features(0.3);
     auto structure          = bullish_state();
     std::vector<Zone> zones;
-    std::vector<LiquidityLevel> levels = {make_ssl_level(90.0)};
+    std::vector<LiquidityLevel> active;
+    std::vector<LiquidityLevel> swept = {make_ssl_level(90.0)};
     const std::string session = "LO";
 
     SweepReversalStrategy s;
     StrategyContext ctx{store, features, Regime::TrendUp, structure,
-                        zones, levels, session, 0LL, cfg};
+                        zones, active, swept, session, 0LL, cfg};
     const auto sig = s.evaluate(ctx);
 
     ASSERT_TRUE(sig.has_value());

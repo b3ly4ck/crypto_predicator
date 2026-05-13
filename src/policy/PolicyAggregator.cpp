@@ -249,12 +249,15 @@ Recommendation PolicyAggregator::aggregate(
     // Числа 0.5 / 0.62 / 0.79 не используются здесь напрямую (Самопроверка 4)
     // =========================================================================
 
-    if (best.action == Action::Long && features.in_premium)
+    // FVG rebalance часто тестирует зону выше/ниже EQ; OTE по rolling-range не применяем (Rule R4/R23).
+    const bool ote_applies = (best.setup_kind != SetupKind::FVG);
+
+    if (ote_applies && best.action == Action::Long && features.in_premium)
         return make_forced_flat({"ote_gate"},
                                 "Rule R5: OTE gate — LONG blocked in premium zone",
                                 features, regime, current_time_ms, short_ttl_ms);
 
-    if (best.action == Action::Short && features.in_discount)
+    if (ote_applies && best.action == Action::Short && features.in_discount)
         return make_forced_flat({"ote_gate"},
                                 "Rule R5: OTE gate — SHORT blocked in discount zone",
                                 features, regime, current_time_ms, short_ttl_ms);
@@ -295,5 +298,6 @@ Recommendation PolicyAggregator::aggregate(
     rec.symbol            = cfg_.symbols.empty() ? "" : cfg_.symbols.front();
     rec.tf_trigger        = best.tf_trigger;
     rec.regime            = regime;
+    rec.setup_kind        = best.setup_kind;
     return rec;
 }

@@ -73,9 +73,11 @@ struct Config {
 
     // --- Policy ---
     double confidence_delta_for_flip  = 0.15;                   // Rule R7
-    int    no_structure_window_min    = 20;                      // Rule R20
+    int    no_structure_window_min    = 120;                    // Rule R20
     int    boredom_signal_burst_count = 3;                       // Rule R21
     int    recalc_interval_ms         = 5000;
+    /// Сколько баров entry TF действует loose-BOS как mBOS-триггер для стратегий (R3).
+    int    entry_trigger_ttl_bars     = 3;
 
     // --- Quality gates ---
     double max_vol_ratio    = 3.0;                              // Rule R8

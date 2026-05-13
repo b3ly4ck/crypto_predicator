@@ -166,6 +166,7 @@ void TelemetryLogger::log_recommendation(const Recommendation& rec)
     data["pattern_ids"]       = rec.pattern_ids;
     data["context_alignment"] = rec.context_alignment;
     data["tf_trigger"]        = rec.tf_trigger;
+    data["setup_kind"]        = setup_kind_str(rec.setup_kind);
     j["data"] = data;
 
     write_line(j.dump());

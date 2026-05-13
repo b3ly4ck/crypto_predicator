@@ -2,6 +2,7 @@
 
 #include "features/ATRCalculator.h"
 #include "features/FeatureEngine.h"
+#include "detection/StructureEngine.h"
 #include "session/SessionEngine.h"
 #include "store/CandleStore.h"
 #include "config/Config.h"
@@ -263,10 +264,39 @@ TEST(FeatureEngine, htf_bias_from_bearish_context_structure) {
     EXPECT_EQ(FeatureEngine::htf_bias_from_structure(st), HtfBias::Bearish);
 }
 
-TEST(FeatureEngine, htf_bias_is_neutral_when_context_structure_is_ambiguous) {
+TEST(FeatureEngine, htf_bias_ambiguous_structure_resolves_by_latest_touch_time) {
     StructureEngine::StructureState st{};
     st.bullish_structure = true;
     st.bearish_structure = true;
+    st.last_touch_bullish_ms = 200;
+    st.last_touch_bearish_ms = 100;
+    EXPECT_EQ(FeatureEngine::htf_bias_from_structure(st), HtfBias::Bullish);
 
+    st.last_touch_bearish_ms = 300;
+    EXPECT_EQ(FeatureEngine::htf_bias_from_structure(st), HtfBias::Bearish);
+
+    st.last_touch_bearish_ms = 200;
     EXPECT_EQ(FeatureEngine::htf_bias_from_structure(st), HtfBias::Neutral);
+}
+
+TEST(FeatureEngine, eq_position_uses_direction_structure_when_bullish) {
+    Config cfg = make_cfg();
+    CandleStore store(cfg);
+    std::vector<Candle> v;
+    for (int i = 0; i < 25; ++i) {
+        v.push_back(make_candle(90.0, 120.0, 90.0, 100.0,
+                                static_cast<int64_t>(i) * 300'000LL));
+    }
+    feed(store, v);
+    SessionEngine sess(cfg);
+    FeatureEngine fe(cfg);
+
+    StructureEngine::StructureState dir{};
+    dir.bullish_structure = true;
+    dir.last_hl           = 95.0;
+    dir.last_hh           = 105.0;
+
+    const auto snap = fe.compute(store, "5m", sess, &dir);
+    // close 100 in structural range [95,105] → EQ mid
+    EXPECT_NEAR(snap.eq_position, 0.5, 1e-9);
 }

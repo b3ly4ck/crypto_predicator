@@ -75,6 +75,7 @@ std::vector<BosDetected> StructureEngine::on_swing(const SwingPoint& swing,
         if (!st.last_hh.has_value()) {
             // Первый swing high — устанавливаем baseline, событие не эмитируем
             st.last_hh = swing.price;
+            st.last_touch_bullish_ms = swing.time_ms;
         } else if (bos_price > st.last_hh.value()) {
             // HH сформирован → BOS_Up (R1, R3)
             BosDetected ev;
@@ -88,10 +89,12 @@ std::vector<BosDetected> StructureEngine::on_swing(const SwingPoint& swing,
             events.push_back(ev);
 
             st.last_hh = swing.price;
+            st.last_touch_bullish_ms = swing.time_ms;
 
         } else {
             // LH сформирован (медвежий знак, R2)
             st.last_lh = swing.price;
+            st.last_touch_bearish_ms = swing.time_ms;
         }
     } else {
         // Swing Low
@@ -101,6 +104,7 @@ std::vector<BosDetected> StructureEngine::on_swing(const SwingPoint& swing,
         if (!st.last_ll.has_value()) {
             // Первый swing low — baseline
             st.last_ll = swing.price;
+            st.last_touch_bearish_ms = swing.time_ms;
         } else if (bos_price < st.last_ll.value()) {
             // LL сформирован → BOS_Down (R2, R3)
             BosDetected ev;
@@ -113,10 +117,12 @@ std::vector<BosDetected> StructureEngine::on_swing(const SwingPoint& swing,
             events.push_back(ev);
 
             st.last_ll = swing.price;
+            st.last_touch_bearish_ms = swing.time_ms;
 
         } else {
             // HL сформирован (бычий знак, R1, R3)
             st.last_hl = swing.price;
+            st.last_touch_bullish_ms = swing.time_ms;
         }
     }
 
@@ -138,6 +144,8 @@ StructureEngine::StructureState StructureEngine::get_state(const std::string& tf
     out.last_lh          = st.last_lh;
     out.bullish_structure = st.bullish_structure;
     out.bearish_structure = st.bearish_structure;
+    out.last_touch_bullish_ms = st.last_touch_bullish_ms;
+    out.last_touch_bearish_ms = st.last_touch_bearish_ms;
     return out;
 }
 

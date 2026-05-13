@@ -34,6 +34,14 @@ std::vector<LiquidityLevel> LiquidityMap::get_active_levels(const std::string& t
     return out;
 }
 
+std::vector<LiquidityLevel> LiquidityMap::get_swept_levels(const std::string& tf) const {
+    std::vector<LiquidityLevel> out;
+    for (const auto& lv : levels_) {
+        if (lv.swept && lv.timeframe == tf) out.push_back(lv);
+    }
+    return out;
+}
+
 bool LiquidityMap::is_high_side_pool(LiquidityType t) {
     switch (t) {
     case LiquidityType::BSL:

@@ -86,7 +86,7 @@ TEST(LiquidityMap, sweep_below_threshold_does_not_mark) {
     EXPECT_FALSE(active[0].swept);
 }
 
-TEST(LiquidityMap, get_active_levels_excludes_swept) {
+TEST(LiquidityMap, get_swept_levels_contains_marked_sweeps) {
     const Config cfg = make_cfg();
     LiquidityMap map(cfg);
 
@@ -94,6 +94,11 @@ TEST(LiquidityMap, get_active_levels_excludes_swept) {
     map.add_level(ssl_level(95.0));
 
     (void)map.try_mark_sweeps(102.0, 10.0, "1H", 2000, false);
+
+    const auto swept = map.get_swept_levels("1H");
+    ASSERT_EQ(swept.size(), 1u);
+    EXPECT_EQ(swept[0].type, LiquidityType::PDH);
+    EXPECT_TRUE(swept[0].swept);
 
     const auto active = map.get_active_levels("1H");
     ASSERT_EQ(active.size(), 1u);

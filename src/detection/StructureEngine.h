@@ -29,6 +29,10 @@ public:
         std::optional<double> last_lh;  // последний Lower High
         bool bullish_structure = false;  // HH-HL паттерн активен (R3)
         bool bearish_structure = false;  // LL-LH паттерн активен (R3)
+        /// Время последнего обновления бычьих меток (HH/HL); tie-break для HTF bias.
+        int64_t last_touch_bullish_ms = -1;
+        /// Время последнего обновления медвежьих меток (LL/LH).
+        int64_t last_touch_bearish_ms = -1;
     };
 
     // Передать новый swing point; возвращает список структурных событий (BOS/mBOS).
@@ -51,6 +55,8 @@ private:
         std::optional<double> last_lh;
         bool bullish_structure = false;
         bool bearish_structure = false;
+        int64_t last_touch_bullish_ms = -1;
+        int64_t last_touch_bearish_ms = -1;
     };
 
     std::unordered_map<std::string, TfState> states_;

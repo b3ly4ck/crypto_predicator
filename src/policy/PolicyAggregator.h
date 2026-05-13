@@ -20,6 +20,9 @@ class PolicyAggregator {
 public:
     explicit PolicyAggregator(const Config& config);
 
+    /// Длительность TF в мс (общая для TTL и entry-trigger TTL в replay).
+    static int64_t tf_duration_ms(const std::string& tf);
+
     Recommendation aggregate(
         const std::vector<StrategySignal>& signals,
         const FeatureSnapshot&             features,
@@ -58,7 +61,4 @@ private:
                                     Regime                   regime,
                                     int64_t                  current_time_ms,
                                     int64_t                  ttl_ms) const;
-
-    // Длительность TF в мс (дублирует CandleStore::tf_duration_ms, без зависимости на store)
-    static int64_t tf_duration_ms(const std::string& tf);
 };

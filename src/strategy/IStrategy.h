@@ -23,7 +23,10 @@ struct StrategyContext {
     // Структурное состояние TF с ролью "direction" (HTF bias для стратегий)
     const StructureEngine::StructureState& structure;
     const std::vector<Zone>&               active_zones;
+    /// Несвипнутые уровни (LiquidityMap::get_active_levels).
     const std::vector<LiquidityLevel>&     liquidity_levels;
+    /// Свипнутые уровни (LiquidityMap::get_swept_levels); нужны SweepReversalStrategy (Rule R1/R2).
+    const std::vector<LiquidityLevel>&     swept_levels;
     const std::string&                     session_tag;
     int64_t                                current_time_ms;
     const Config&                          config;

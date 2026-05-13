@@ -84,9 +84,10 @@ static StrategyContext make_context(Config& cfg,
                                     Regime regime = Regime::TrendUp)
 {
     static const std::vector<LiquidityLevel> levels;
-    static const std::string session = "LO";
+    static const std::vector<LiquidityLevel> swept;
+    static const std::string               session = "LO";
     return StrategyContext{store, features, regime, structure,
-                           zones, levels, session, 1'000LL, cfg, trigger};
+                           zones, levels, swept, session, 1'000LL, cfg, trigger};
 }
 
 TEST(TrendContinuationStrategy, id_is_trend_continuation)

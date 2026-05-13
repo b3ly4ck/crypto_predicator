@@ -20,6 +20,7 @@ public:
 private:
     static const char* action_str(Action a);
     static const char* regime_str(Regime r);
+    static const char* setup_kind_str(SetupKind sk);
     static std::string ttl_str(int64_t ttl_ms, int64_t generated_at_ms);
     static std::string flags_str(const std::vector<std::string>& flags);
 };
@@ -50,6 +51,19 @@ inline const char* RecommendationPrinter::regime_str(Regime r) {
         case Regime::WyckoffDistribution:return "WyckoffDist";
         case Regime::Warmup:             return "Warmup";
         default:                         return "Unknown";
+    }
+}
+
+inline const char* RecommendationPrinter::setup_kind_str(SetupKind sk) {
+    switch (sk) {
+        case SetupKind::OB:      return "OB";
+        case SetupKind::FVG:     return "FVG";
+        case SetupKind::BOS:     return "BOS";
+        case SetupKind::Sweep:   return "Sweep";
+        case SetupKind::PO3:     return "PO3";
+        case SetupKind::Range:   return "Range";
+        case SetupKind::Unknown:
+        default:                 return "Unknown";
     }
 }
 
@@ -84,6 +98,7 @@ inline std::string RecommendationPrinter::format_line(const Recommendation& rec)
     s << rec.confidence
       << "  ttl=" << ttl_str(rec.ttl_ms, rec.generated_at_ms)
       << "  regime=" << regime_str(rec.regime)
+      << "  setup=" << setup_kind_str(rec.setup_kind)
       << "  align=" << rec.context_alignment
       << "  flags=" << flags_str(rec.quality_flags)
       << "  @ " << rec.symbol << '/' << rec.tf_trigger;

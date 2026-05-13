@@ -43,6 +43,19 @@ const char* action_to_str(Action a) {
     }
 }
 
+const char* setup_kind_to_str(SetupKind sk) {
+    switch (sk) {
+        case SetupKind::OB:      return "OB";
+        case SetupKind::FVG:     return "FVG";
+        case SetupKind::BOS:     return "BOS";
+        case SetupKind::Sweep:   return "Sweep";
+        case SetupKind::PO3:     return "PO3";
+        case SetupKind::Range:   return "Range";
+        case SetupKind::Unknown:
+        default:                 return "Unknown";
+    }
+}
+
 Candle candle_from_json(const nlohmann::json& j) {
     Candle c{};
     c.open_time_ms  = j.at("open_time_ms").get<int64_t>();
@@ -109,6 +122,9 @@ void ReplayDriver::run(const std::string& candles_file) {
 
     std::vector<Zone> active_fvgs;
 
+    int64_t last_entry_mbos_up_ms   = -1;
+    int64_t last_entry_mbos_down_ms = -1;
+
     // ── Load candles ────────────────────────────────────────────────────────
     auto candles = load_candles(candles_file);
     if (candles.empty()) return;
@@ -127,7 +143,6 @@ void ReplayDriver::run(const std::string& candles_file) {
     // ── Main loop ────────────────────────────────────────────────────────────
     for (const auto& candle : candles) {
         const std::string& tf = candle.timeframe;
-        std::optional<StructureEventType> entry_structure_trigger;
 
         // 1. Ingest candle into store (push uses candle.timeframe internally)
         store.push(candle);
@@ -137,6 +152,9 @@ void ReplayDriver::run(const std::string& candles_file) {
 
         // 3. If swing: update structure + liquidity map
         if (swing) {
+            // Любой подтверждённый swing продлевает окно R20 (структурная активность).
+            gates.on_structure_event(candle.open_time_ms);
+
             // Add as BSL (buy-side liquidity) if swing high, SSL if swing low
             LiquidityLevel level{};
             level.type           = swing->is_high ? LiquidityType::BSL : LiquidityType::SSL;
@@ -150,13 +168,11 @@ void ReplayDriver::run(const std::string& candles_file) {
             // StructureEngine processes provisional swings too (it filters internally)
             const auto bos_events = struct_eng.on_swing(*swing, tf);
             for (const auto& bos : bos_events) {
-                gates.on_structure_event(candle.open_time_ms);
                 if (tf == e_tf && bos.mode == BosMode::Loose) {
-                    if (bos.type == StructureEventType::BOS_Up) {
-                        entry_structure_trigger = StructureEventType::mBOS_Up;
-                    } else if (bos.type == StructureEventType::BOS_Down) {
-                        entry_structure_trigger = StructureEventType::mBOS_Down;
-                    }
+                    if (bos.type == StructureEventType::BOS_Up)
+                        last_entry_mbos_up_ms = candle.open_time_ms;
+                    else if (bos.type == StructureEventType::BOS_Down)
+                        last_entry_mbos_down_ms = candle.open_time_ms;
                 }
             }
         }
@@ -180,8 +196,10 @@ void ReplayDriver::run(const std::string& candles_file) {
         // 5. Produce recommendation only on entry-TF candles
         if (tf != e_tf) continue;
 
-        // 6. Feature snapshot (includes ATR, RSI, LoE, session, premium/discount)
-        FeatureSnapshot features = feat_eng.compute(store, e_tf, session_eng);
+        const auto struct_state = struct_eng.get_state(d_tf);
+
+        FeatureSnapshot features =
+            feat_eng.compute(store, e_tf, session_eng, &struct_state);
         features.htf_bias = FeatureEngine::htf_bias_from_structure(
             struct_eng.get_state(c_tf));
 
@@ -191,15 +209,41 @@ void ReplayDriver::run(const std::string& candles_file) {
         (void)liq_map.try_mark_sweeps(candle.low,  features.atr_14, tf,
                                        candle.open_time_ms, false);
 
-        // 8. Active liquidity levels (unswept only)
+        // 8. Active / swept liquidity levels on entry TF
         const auto active_levels = liq_map.get_active_levels(tf);
+        const auto swept_levels  = liq_map.get_swept_levels(tf);
 
         // 9. Regime classification
-        const auto struct_state = struct_eng.get_state(d_tf);
-        const Regime regime     = regime_det.classify(features, struct_state, d_tf);
+        const Regime regime = regime_det.classify(features, struct_state, d_tf);
 
         // 10. Session tag (string)
         const std::string session_tag = session_eng.current_session(candle.open_time_ms);
+
+        std::optional<StructureEventType> entry_structure_trigger;
+        {
+            const int64_t entry_bar_ms = PolicyAggregator::tf_duration_ms(e_tf);
+            const int64_t trig_ttl_ms =
+                static_cast<int64_t>(cfg_.entry_trigger_ttl_bars) * entry_bar_ms;
+            const int64_t now_ms = candle.open_time_ms;
+
+            const bool up_fresh =
+                last_entry_mbos_up_ms >= 0 &&
+                (now_ms - last_entry_mbos_up_ms) <= trig_ttl_ms;
+            const bool dn_fresh =
+                last_entry_mbos_down_ms >= 0 &&
+                (now_ms - last_entry_mbos_down_ms) <= trig_ttl_ms;
+
+            if (up_fresh && dn_fresh) {
+                if (last_entry_mbos_up_ms >= last_entry_mbos_down_ms)
+                    entry_structure_trigger = StructureEventType::mBOS_Up;
+                else
+                    entry_structure_trigger = StructureEventType::mBOS_Down;
+            } else if (up_fresh) {
+                entry_structure_trigger = StructureEventType::mBOS_Up;
+            } else if (dn_fresh) {
+                entry_structure_trigger = StructureEventType::mBOS_Down;
+            }
+        }
 
         // 11. Collect strategy signals (polymorphic IStrategy calls)
         StrategyContext ctx{
@@ -209,6 +253,7 @@ void ReplayDriver::run(const std::string& candles_file) {
             struct_state,
             active_fvgs,
             active_levels,
+            swept_levels,
             session_tag,
             candle.open_time_ms,
             cfg_,
@@ -308,5 +353,6 @@ std::string ReplayDriver::rec_to_jsonl(const Recommendation& rec) {
     j["symbol"]           = rec.symbol;
     j["tf_trigger"]       = rec.tf_trigger;
     j["context_alignment"]= rec.context_alignment;
+    j["setup_kind"]       = setup_kind_to_str(rec.setup_kind);
     return j.dump();
 }

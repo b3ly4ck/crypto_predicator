@@ -17,7 +17,9 @@ public:
     // Вычислить FeatureSnapshot по последним свечам из CandleStore (Rule R6, R25, R15).
     FeatureSnapshot compute(const CandleStore&   store,
                             const std::string&   entry_tf,
-                            const SessionEngine& session) const;
+                            const SessionEngine& session,
+                            const StructureEngine::StructureState*
+                                direction_structure_for_pd = nullptr) const;
 
     // Rules R1-R5: HTF bias comes from the context timeframe structure.
     static HtfBias htf_bias_from_structure(

@@ -205,6 +205,52 @@ TEST(RiskQualityGates, r5_long_in_discount_passes) {
     EXPECT_FALSE(has_flag(res, "ote_gate"));
 }
 
+TEST(RiskQualityGates, r5_fvg_long_skips_ote_in_premium) {
+    Config cfg = make_cfg();
+    RiskQualityGates gates(cfg);
+
+    auto r = make_long_rec();
+    r.setup_kind = SetupKind::FVG;
+
+    auto f = make_features(0.7, false, true);
+
+    const auto res = gates.apply(r, f, Regime::TrendUp, no_override(), 0);
+
+    EXPECT_EQ(res.action, Action::Long);
+    EXPECT_FALSE(has_flag(res, "ote_gate"));
+}
+
+TEST(RiskQualityGates, r5_fvg_short_skips_ote_in_discount) {
+    Config cfg = make_cfg();
+    RiskQualityGates gates(cfg);
+
+    auto r = make_short_rec();
+    r.setup_kind = SetupKind::FVG;
+
+    auto f = make_features(0.3, true, false);
+
+    const auto res = gates.apply(r, f, Regime::TrendDown, no_override(), 0);
+
+    EXPECT_EQ(res.action, Action::Short);
+    EXPECT_FALSE(has_flag(res, "ote_gate"));
+}
+
+TEST(RiskQualityGates, boredom_gate_passes_within_extended_default_window) {
+    Config cfg = make_cfg();
+    cfg.no_structure_window_min = 120;
+    RiskQualityGates gates(cfg);
+
+    gates.on_structure_event(0);
+
+    const int64_t current_time_ms = 90LL * 60'000LL;
+    const auto res =
+        gates.apply(make_long_rec(), make_features(), Regime::TrendUp, no_override(),
+                    current_time_ms);
+
+    EXPECT_EQ(res.action, Action::Long);
+    EXPECT_FALSE(has_flag(res, "no_structure"));
+}
+
 // ── R20: Boredom gate ──────────────────────────────────────────────────────
 
 TEST(RiskQualityGates, boredom_gate_rule_r20) {

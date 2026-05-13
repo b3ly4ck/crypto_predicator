@@ -108,7 +108,7 @@ std::optional<StrategySignal> SweepReversalStrategy::evaluate(const StrategyCont
 
     if (ctx.structure.bullish_structure) {
         const auto swept_ssl = find_swept_ssl_discount(
-            ctx.liquidity_levels, ctx.features, ctx.config);
+            ctx.swept_levels, ctx.features, ctx.config);
 
         if (!swept_ssl.empty()) {
             const bool has_mbos = has_entry_mbos(ctx, StructureEventType::mBOS_Up);
@@ -144,7 +144,7 @@ std::optional<StrategySignal> SweepReversalStrategy::evaluate(const StrategyCont
 
     if (ctx.structure.bearish_structure) {
         const auto swept_bsl = find_swept_bsl_premium(
-            ctx.liquidity_levels, ctx.features, ctx.config);
+            ctx.swept_levels, ctx.features, ctx.config);
 
         if (!swept_bsl.empty()) {
             const bool has_mbos = has_entry_mbos(ctx, StructureEventType::mBOS_Down);

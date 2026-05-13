@@ -187,6 +187,38 @@ TEST(PolicyAggregator, ote_gate_blocks_short_in_discount)
                 != rec.quality_flags.end());
 }
 
+TEST(PolicyAggregator, ote_gate_skipped_when_best_signal_is_fvg_long_in_premium)
+{
+    Config cfg    = make_test_config();
+    PolicyAggregator policy(cfg);
+    auto features = make_features(0.80, /*in_discount=*/false, /*in_premium=*/true);
+    auto last     = make_last_rec(Action::Flat, 0.0);
+    std::vector<StrategySignal> signals = {
+        make_signal(Action::Long, 0.8, SetupKind::FVG, "5m")};
+
+    const auto rec = policy.aggregate(signals, features, Regime::TrendUp, last, 0LL);
+
+    EXPECT_EQ(rec.action, Action::Long);
+    EXPECT_EQ(rec.setup_kind, SetupKind::FVG);
+    EXPECT_TRUE(rec.quality_flags.empty());
+}
+
+TEST(PolicyAggregator, ote_gate_skipped_when_best_signal_is_fvg_short_in_discount)
+{
+    Config cfg    = make_test_config();
+    PolicyAggregator policy(cfg);
+    auto features = make_features(0.3, /*in_discount=*/true, /*in_premium=*/false);
+    auto last     = make_last_rec(Action::Flat, 0.0);
+    std::vector<StrategySignal> signals = {
+        make_signal(Action::Short, 0.8, SetupKind::FVG, "5m")};
+
+    const auto rec = policy.aggregate(signals, features, Regime::TrendDown, last, 0LL);
+
+    EXPECT_EQ(rec.action, Action::Short);
+    EXPECT_EQ(rec.setup_kind, SetupKind::FVG);
+    EXPECT_TRUE(rec.quality_flags.empty());
+}
+
 // ---------------------------------------------------------------------------
 // Тест Rule R7: anti-churn — flip заблокирован при малой дельте confidence
 // delta = 0.75 - 0.70 = 0.05 < config.confidence_delta_for_flip (0.15)

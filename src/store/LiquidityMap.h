@@ -23,6 +23,9 @@ public:
     /// Только неснятые уровни на данном TF.
     [[nodiscard]] std::vector<LiquidityLevel> get_active_levels(const std::string& tf) const;
 
+    /// Уровни, помеченные как swept на данном TF (Rule R11 sweep-пайплайн).
+    [[nodiscard]] std::vector<LiquidityLevel> get_swept_levels(const std::string& tf) const;
+
     /// Rule R11: прокол в правильном направлении для типа пула и глубина >= minor_sweep_atr_mult * ATR.
     /// Возвращает события по уровням, впервые помеченным как swept.
     [[nodiscard]] std::vector<LiquiditySweepDetected> try_mark_sweeps(double      sweep_price,

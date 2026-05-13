@@ -193,9 +193,10 @@ Config Config::load(const std::string& path)
 
     // --- Policy ---
     cfg.confidence_delta_for_flip  = y["confidence_delta_for_flip"].as<double>(0.15);
-    cfg.no_structure_window_min    = y["no_structure_window_min"].as<int>(20);
+    cfg.no_structure_window_min    = y["no_structure_window_min"].as<int>(120);
     cfg.boredom_signal_burst_count = y["boredom_signal_burst_count"].as<int>(3);
     cfg.recalc_interval_ms         = y["recalc_interval_ms"].as<int>(5000);
+    cfg.entry_trigger_ttl_bars     = y["entry_trigger_ttl_bars"].as<int>(3);
 
     // --- Quality gates ---
     cfg.max_vol_ratio    = y["max_vol_ratio"].as<double>(3.0);
@@ -341,6 +342,12 @@ std::vector<std::string> Config::validate() const
 
     if (recalc_interval_ms < 1000)
         errors.emplace_back("Config error: recalc_interval_ms must be >= 1000");
+
+    if (entry_trigger_ttl_bars < 1)
+        errors.emplace_back("Config error: entry_trigger_ttl_bars must be >= 1");
+
+    if (no_structure_window_min < 1)
+        errors.emplace_back("Config error: no_structure_window_min must be >= 1");
 
     return errors;
 }

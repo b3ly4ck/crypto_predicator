@@ -35,8 +35,9 @@ ote_range:
 
 # ── Policy ───────────────────────────────────────────────────
 confidence_delta_for_flip: 0.15       # Rule R7: anti-churn
-no_structure_window_min:   20         # Rule R20: boredom gate
+no_structure_window_min:   120       # Rule R20: boredom gate (минуты без structural refresh)
 boredom_signal_burst_count: 3         # Rule R21: overconfidence gate
+entry_trigger_ttl_bars:    3          # loose-BOS на entry TF считается mBOS N баров (R3)
 
 # ── LoE momentum gate (Rule R6, R25) ─────────────────────────
 loe_mode:          "energy"           # "bars" | "energy"

@@ -65,12 +65,14 @@ Recommendation RiskQualityGates::apply(
 
     // ── R5: OTE / premium-discount gate (defense-in-depth) ───────────────────
     // Rule R5: LONG only in discount, SHORT only in premium
-    if (rec.action == Action::Long && features.in_premium) {
+    // PolicyAggregator уже ослабляет R5 для FVG; здесь тот же контракт (double-check).
+    const bool ote_applies = (rec.setup_kind != SetupKind::FVG);
+    if (ote_applies && rec.action == Action::Long && features.in_premium) {
         rec.action = Action::Flat;
         rec.quality_flags.push_back("ote_gate");
         return rec;
     }
-    if (rec.action == Action::Short && features.in_discount) {
+    if (ote_applies && rec.action == Action::Short && features.in_discount) {
         rec.action = Action::Flat;
         rec.quality_flags.push_back("ote_gate");
         return rec;

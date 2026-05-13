@@ -85,9 +85,10 @@ static StrategyContext make_context(Config& cfg,
                                     Regime regime)
 {
     static const std::vector<LiquidityLevel> levels;
-    static const std::string session = "LO";
+    static const std::vector<LiquidityLevel> swept;
+    static const std::string               session = "LO";
     return StrategyContext{store, features, regime, structure,
-                           zones, levels, session, 1'000LL, cfg};
+                           zones, levels, swept, session, 1'000LL, cfg};
 }
 
 TEST(FvgRebalanceStrategy, id_is_fvg_rebalance)
