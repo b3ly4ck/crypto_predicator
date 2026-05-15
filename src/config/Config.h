@@ -45,6 +45,45 @@ struct ExchangeConfig {
     int         max_reconnect_gap_min  = 30;
 };
 
+/// Price-action признаки для модификаторов confidence (не отдельная стратегия).
+struct PriceActionConfig {
+    bool   enabled               = true;
+    double min_wick_ratio        = 0.55;   // доля диапазона в доминирующем фитиле (pin)
+    double max_body_to_range     = 0.25;   // тело / range для pin
+    double opposite_wick_cap     = 0.20;   // второй фитиль не больше этой доли range
+    int    rejection_strength_bars = 2;    // окно для lowest(high) в rejection
+    int    pa_confirm_threshold  = 2;      // сумма весов >= этого → pa_confirmed_*
+    int    weight_pin            = 2;
+    int    weight_inside_breakout = 2;
+    int    weight_three_bar      = 2;
+    int    weight_rejection      = 3;
+    double confidence_boost      = 0.05;   // если PA совпал с направлением сигнала
+};
+
+struct ContextFiltersConfig {
+    bool   enabled                  = true;
+    int    volume_ma_period         = 20;
+    double volume_spike_threshold   = 1.3;   // volume > MA * threshold
+    double volume_spike_boost       = 0.03;
+    bool   vwap_enabled             = true;
+    int    vwap_window_bars         = 20;    // rolling VWAP по typical price * volume
+    double vwap_aligned_boost       = 0.03;
+    double vwap_counter_penalty     = 0.05;
+    bool   squeeze_enabled          = true;
+    int    bb_length                = 20;
+    double bb_mult                  = 2.0;
+    int    kc_length                = 20;
+    double kc_mult                  = 1.5;
+    double squeeze_fired_boost      = 0.02;
+};
+
+struct RiskLevelsConfig {
+    bool   enabled        = true;
+    double atr_sl_mult    = 1.5;
+    double atr_tp1_mult   = 3.0;
+    double atr_tp2_mult   = 6.0;
+};
+
 struct Config {
     // --- Instruments ---
     std::vector<std::string> symbols;
@@ -109,6 +148,11 @@ struct Config {
 
     // --- Pattern toggles ---
     std::map<std::string, bool> pattern_toggles;
+
+    // --- Price action / context / ATR risk (модификаторы стратегий) ---
+    PriceActionConfig    price_action;
+    ContextFiltersConfig context_filters;
+    RiskLevelsConfig     risk_levels;
 
     static Config load(const std::string& path);
 

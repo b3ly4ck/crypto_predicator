@@ -1,6 +1,7 @@
 // Реализует: Rule R4, R23; Pattern #5 (FVG rebalance).
 
 #include "FvgRebalanceStrategy.h"
+#include "strategy/SignalModifiers.h"
 
 #include <algorithm>
 #include <sstream>
@@ -132,6 +133,15 @@ std::optional<StrategySignal> FvgRebalanceStrategy::evaluate(
                                           std::to_string(touch.zone.price_bottom) +
                                           "-" +
                                           std::to_string(touch.zone.price_top));
+
+        {
+            std::ostringstream ctx_tags;
+            sig.confidence = signal_modifiers::apply_context_confidence(
+                sig.action, sig.confidence, ctx.features, ctx.config, ctx_tags);
+            sig.rationale += ctx_tags.str();
+        }
+        signal_modifiers::fill_atr_risk_levels(
+            sig.action, *current, ctx.features.atr_14, ctx.config, sig);
         return sig;
     };
 

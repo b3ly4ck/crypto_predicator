@@ -26,6 +26,9 @@ public:
     // the store has at least 1 candle pushed).
     [[nodiscard]] const std::vector<Recommendation>& last_recommendations() const;
 
+    /// Serialize one Recommendation to a JSON string line (JSONL).
+    [[nodiscard]] static std::string rec_to_jsonl(const Recommendation& rec);
+
 private:
     const Config&             cfg_;
     std::vector<Recommendation> last_recs_;
@@ -40,7 +43,4 @@ private:
 
     // Output path: artifacts/replay_{unix_ts}.jsonl
     [[nodiscard]] static std::string make_output_path();
-
-    // Serialize one Recommendation to a JSON string line (JSONL)
-    [[nodiscard]] static std::string rec_to_jsonl(const Recommendation& rec);
 };

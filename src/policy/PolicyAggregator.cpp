@@ -299,5 +299,8 @@ Recommendation PolicyAggregator::aggregate(
     rec.tf_trigger        = best.tf_trigger;
     rec.regime            = regime;
     rec.setup_kind        = best.setup_kind;
+    rec.stop_loss         = best.stop_loss;
+    rec.take_profit_1     = best.take_profit_1;
+    rec.take_profit_2     = best.take_profit_2;
     return rec;
 }

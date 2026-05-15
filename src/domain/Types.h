@@ -188,6 +188,27 @@ struct FeatureSnapshot {
 
     // --- HTF Bias (Rules R1-R5) ---
     HtfBias htf_bias = HtfBias::Neutral;
+
+    // --- Price action (entry TF; модификаторы стратегий) ---
+    bool bullish_pin_bar          = false;
+    bool bearish_pin_bar          = false;
+    bool bullish_rejection        = false;
+    bool bearish_rejection        = false;
+    bool inside_breakout_bull     = false;
+    bool inside_breakout_bear     = false;
+    bool three_bar_reversal_bull  = false;
+    bool three_bar_reversal_bear  = false;
+    bool pa_confirmed_bull        = false;
+    bool pa_confirmed_bear        = false;
+
+    // --- Контекст: объём / VWAP / squeeze ---
+    bool   volume_spike    = false;
+    bool   vwap_valid      = false;
+    double rolling_vwap    = 0.0;
+    bool   above_vwap      = false;
+    bool   below_vwap      = false;
+    bool   squeeze         = false;
+    bool   squeeze_fired   = false;
 };
 
 struct StrategySignal {
@@ -199,6 +220,10 @@ struct StrategySignal {
     std::string              rationale;
     std::vector<std::string> contributing_events;  // ID событий (BOS, sweep, zone touch)
     int64_t                  generated_at_ms;
+
+    std::optional<double> stop_loss;
+    std::optional<double> take_profit_1;
+    std::optional<double> take_profit_2;
 };
 
 struct Recommendation {
@@ -216,7 +241,11 @@ struct Recommendation {
     std::string              tf_trigger;           // TF на котором возник сигнал
     Regime                   regime;               // текущий режим рынка
     /// Победивший сетап после aggregate (для Quality Gates: Rule R5 / FVG rebalance).
-    SetupKind                setup_kind = SetupKind::Unknown;
+    SetupKind setup_kind = SetupKind::Unknown;
+
+    std::optional<double> stop_loss;
+    std::optional<double> take_profit_1;
+    std::optional<double> take_profit_2;
 };
 
 struct MarketContext {

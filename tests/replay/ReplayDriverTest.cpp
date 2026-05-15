@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include "replay/ReplayDriver.h"
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -204,4 +206,52 @@ TEST(ReplayDriver, quality_flags_is_always_initialised) {
     for (const auto& rec : driver.last_recommendations()) {
         EXPECT_NO_THROW((void)rec.quality_flags.size());
     }
+}
+
+TEST(ReplayDriver, rec_to_jsonl_includes_risk_fields_when_set)
+{
+    Recommendation rec{};
+    rec.action           = Action::Long;
+    rec.confidence       = 0.75;
+    rec.ttl_ms           = 900'000LL;
+    rec.rationale        = "test";
+    rec.invalidation     = "inv";
+    rec.generated_at_ms  = 1'000LL;
+    rec.symbol           = "BTCUSDT";
+    rec.tf_trigger       = "5m";
+    rec.context_alignment = "neutral";
+    rec.setup_kind       = SetupKind::Sweep;
+    rec.regime           = Regime::TrendUp;
+    rec.stop_loss        = 99'900.5;
+    rec.take_profit_1    = 100'150.0;
+    rec.take_profit_2    = 100'400.25;
+
+    const std::string line = ReplayDriver::rec_to_jsonl(rec);
+    const auto        j    = nlohmann::json::parse(line);
+
+    EXPECT_DOUBLE_EQ(j.at("stop_loss").get<double>(), 99'900.5);
+    EXPECT_DOUBLE_EQ(j.at("take_profit_1").get<double>(), 100'150.0);
+    EXPECT_DOUBLE_EQ(j.at("take_profit_2").get<double>(), 100'400.25);
+}
+
+TEST(ReplayDriver, rec_to_jsonl_omits_risk_fields_when_unset)
+{
+    Recommendation rec{};
+    rec.action           = Action::Flat;
+    rec.confidence       = 0.0;
+    rec.ttl_ms           = 0LL;
+    rec.rationale        = "";
+    rec.invalidation     = "";
+    rec.generated_at_ms  = 0LL;
+    rec.symbol           = "BTCUSDT";
+    rec.tf_trigger       = "5m";
+    rec.context_alignment = "neutral";
+    rec.setup_kind       = SetupKind::Unknown;
+    rec.regime           = Regime::Range;
+
+    const auto j = nlohmann::json::parse(ReplayDriver::rec_to_jsonl(rec));
+
+    EXPECT_FALSE(j.contains("stop_loss"));
+    EXPECT_FALSE(j.contains("take_profit_1"));
+    EXPECT_FALSE(j.contains("take_profit_2"));
 }

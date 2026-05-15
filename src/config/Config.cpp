@@ -248,6 +248,53 @@ Config Config::load(const std::string& path)
         ? parse_bool_map(y["pattern_toggles"])
         : default_pattern_toggles();
 
+    // --- Price action ---
+    if (y["price_action"]) {
+        const auto& pa = y["price_action"];
+        cfg.price_action.enabled                 = pa["enabled"].as<bool>(true);
+        cfg.price_action.min_wick_ratio          = pa["min_wick_ratio"].as<double>(0.55);
+        cfg.price_action.max_body_to_range     = pa["max_body_to_range"].as<double>(0.25);
+        cfg.price_action.opposite_wick_cap     = pa["opposite_wick_cap"].as<double>(0.20);
+        cfg.price_action.rejection_strength_bars = pa["rejection_strength_bars"].as<int>(2);
+        cfg.price_action.pa_confirm_threshold  = pa["pa_confirm_threshold"].as<int>(2);
+        cfg.price_action.weight_pin              = pa["weight_pin"].as<int>(2);
+        cfg.price_action.weight_inside_breakout  = pa["weight_inside_breakout"].as<int>(2);
+        cfg.price_action.weight_three_bar        = pa["weight_three_bar"].as<int>(2);
+        cfg.price_action.weight_rejection        = pa["weight_rejection"].as<int>(3);
+        cfg.price_action.confidence_boost        = pa["confidence_boost"].as<double>(0.05);
+    }
+
+    // --- Context filters (volume / VWAP / squeeze) ---
+    if (y["context_filters"]) {
+        const auto& cf                         = y["context_filters"];
+        cfg.context_filters.enabled            = cf["enabled"].as<bool>(true);
+        cfg.context_filters.volume_ma_period   = cf["volume_ma_period"].as<int>(20);
+        cfg.context_filters.volume_spike_threshold =
+            cf["volume_spike_threshold"].as<double>(1.3);
+        cfg.context_filters.volume_spike_boost = cf["volume_spike_boost"].as<double>(0.03);
+        cfg.context_filters.vwap_enabled       = cf["vwap_enabled"].as<bool>(true);
+        cfg.context_filters.vwap_window_bars   = cf["vwap_window_bars"].as<int>(20);
+        cfg.context_filters.vwap_aligned_boost = cf["vwap_aligned_boost"].as<double>(0.03);
+        cfg.context_filters.vwap_counter_penalty =
+            cf["vwap_counter_penalty"].as<double>(0.05);
+        cfg.context_filters.squeeze_enabled    = cf["squeeze_enabled"].as<bool>(true);
+        cfg.context_filters.bb_length          = cf["bb_length"].as<int>(20);
+        cfg.context_filters.bb_mult            = cf["bb_mult"].as<double>(2.0);
+        cfg.context_filters.kc_length          = cf["kc_length"].as<int>(20);
+        cfg.context_filters.kc_mult            = cf["kc_mult"].as<double>(1.5);
+        cfg.context_filters.squeeze_fired_boost =
+            cf["squeeze_fired_boost"].as<double>(0.02);
+    }
+
+    // --- Risk levels (ATR SL/TP на выходе рекомендации) ---
+    if (y["risk_levels"]) {
+        const auto& rl                   = y["risk_levels"];
+        cfg.risk_levels.enabled          = rl["enabled"].as<bool>(true);
+        cfg.risk_levels.atr_sl_mult      = rl["atr_sl_mult"].as<double>(1.5);
+        cfg.risk_levels.atr_tp1_mult     = rl["atr_tp1_mult"].as<double>(3.0);
+        cfg.risk_levels.atr_tp2_mult     = rl["atr_tp2_mult"].as<double>(6.0);
+    }
+
     // Валидация — fail-fast (Rule: PHASE2_DEV принцип 5)
     const auto errors = cfg.validate();
     if (!errors.empty()) {
@@ -348,6 +395,73 @@ std::vector<std::string> Config::validate() const
 
     if (no_structure_window_min < 1)
         errors.emplace_back("Config error: no_structure_window_min must be >= 1");
+
+    // --- price_action ---
+    if (price_action.min_wick_ratio <= 0.0 || price_action.min_wick_ratio > 1.0)
+        errors.emplace_back(
+            "Config error: price_action.min_wick_ratio must be in (0, 1]");
+    if (price_action.max_body_to_range <= 0.0 ||
+        price_action.max_body_to_range > 1.0)
+        errors.emplace_back(
+            "Config error: price_action.max_body_to_range must be in (0, 1]");
+    if (price_action.opposite_wick_cap < 0.0 ||
+        price_action.opposite_wick_cap > 1.0)
+        errors.emplace_back(
+            "Config error: price_action.opposite_wick_cap must be in [0, 1]");
+    if (price_action.rejection_strength_bars < 1 ||
+        price_action.rejection_strength_bars > 20)
+        errors.emplace_back(
+            "Config error: price_action.rejection_strength_bars must be in [1, 20]");
+    if (price_action.pa_confirm_threshold < 1 ||
+        price_action.pa_confirm_threshold > 20)
+        errors.emplace_back(
+            "Config error: price_action.pa_confirm_threshold must be in [1, 20]");
+    if (price_action.weight_pin < 0 || price_action.weight_inside_breakout < 0 ||
+        price_action.weight_three_bar < 0 || price_action.weight_rejection < 0)
+        errors.emplace_back("Config error: price_action weights must be >= 0");
+    if (price_action.confidence_boost < 0.0 || price_action.confidence_boost > 0.5)
+        errors.emplace_back(
+            "Config error: price_action.confidence_boost must be in [0, 0.5]");
+
+    // --- context_filters ---
+    if (context_filters.volume_ma_period < 2)
+        errors.emplace_back(
+            "Config error: context_filters.volume_ma_period must be >= 2");
+    if (context_filters.volume_spike_threshold < 1.0 ||
+        context_filters.volume_spike_threshold > 10.0)
+        errors.emplace_back(
+            "Config error: context_filters.volume_spike_threshold must be in [1, 10]");
+    if (context_filters.volume_spike_boost < 0.0 ||
+        context_filters.volume_spike_boost > 0.5)
+        errors.emplace_back(
+            "Config error: context_filters.volume_spike_boost must be in [0, 0.5]");
+    if (context_filters.vwap_window_bars < 2)
+        errors.emplace_back(
+            "Config error: context_filters.vwap_window_bars must be >= 2");
+    if (context_filters.vwap_aligned_boost < 0.0 ||
+        context_filters.vwap_aligned_boost > 0.5)
+        errors.emplace_back(
+            "Config error: context_filters.vwap_aligned_boost must be in [0, 0.5]");
+    if (context_filters.vwap_counter_penalty < 0.0 ||
+        context_filters.vwap_counter_penalty > 0.5)
+        errors.emplace_back(
+            "Config error: context_filters.vwap_counter_penalty must be in [0, 0.5]");
+    if (context_filters.bb_length < 2 || context_filters.kc_length < 2)
+        errors.emplace_back(
+            "Config error: BB/KC lengths must be >= 2");
+    if (context_filters.bb_mult <= 0.0 || context_filters.kc_mult <= 0.0)
+        errors.emplace_back(
+            "Config error: BB/KC multipliers must be > 0");
+    if (context_filters.squeeze_fired_boost < 0.0 ||
+        context_filters.squeeze_fired_boost > 0.5)
+        errors.emplace_back(
+            "Config error: context_filters.squeeze_fired_boost must be in [0, 0.5]");
+
+    // --- risk_levels ---
+    if (risk_levels.atr_sl_mult <= 0.0 || risk_levels.atr_tp1_mult <= 0.0 ||
+        risk_levels.atr_tp2_mult <= 0.0)
+        errors.emplace_back(
+            "Config error: risk_levels ATR multipliers must be > 0");
 
     return errors;
 }

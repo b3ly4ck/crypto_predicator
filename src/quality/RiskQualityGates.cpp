@@ -10,6 +10,15 @@ inline bool is_long_or_short(Action a) {
     return a == Action::Long || a == Action::Short;
 }
 
+inline void strip_risk_levels_unless_directional(Recommendation& r)
+{
+    if (!is_long_or_short(r.action)) {
+        r.stop_loss.reset();
+        r.take_profit_1.reset();
+        r.take_profit_2.reset();
+    }
+}
+
 }  // namespace
 
 // ────────────────────────────────────────────────────────────
@@ -33,6 +42,7 @@ Recommendation RiskQualityGates::apply(
     if (features.data_staleness_ms > static_cast<int64_t>(cfg_.max_staleness_ms)) {
         rec.action = Action::Flat;
         rec.quality_flags.push_back("stale_data");
+        strip_risk_levels_unless_directional(rec);
         return rec;
     }
 
@@ -40,6 +50,7 @@ Recommendation RiskQualityGates::apply(
     if (features.vol_ratio > cfg_.max_vol_ratio) {
         rec.action = Action::Flat;
         rec.quality_flags.push_back("high_vol");
+        strip_risk_levels_unless_directional(rec);
         return rec;
     }
 
@@ -47,6 +58,7 @@ Recommendation RiskQualityGates::apply(
     if (features.spread_proxy < cfg_.min_spread_proxy) {
         rec.action = Action::Flat;
         rec.quality_flags.push_back("low_spread");
+        strip_risk_levels_unless_directional(rec);
         return rec;
     }
 
@@ -55,6 +67,7 @@ Recommendation RiskQualityGates::apply(
         if (cfg_.loe_action_on_fail == "block") {
             rec.action = Action::Flat;
             rec.quality_flags.push_back("loe_fail");
+            strip_risk_levels_unless_directional(rec);
             return rec;
         } else {
             // "reduce" mode: lower confidence without blocking
@@ -70,11 +83,13 @@ Recommendation RiskQualityGates::apply(
     if (ote_applies && rec.action == Action::Long && features.in_premium) {
         rec.action = Action::Flat;
         rec.quality_flags.push_back("ote_gate");
+        strip_risk_levels_unless_directional(rec);
         return rec;
     }
     if (ote_applies && rec.action == Action::Short && features.in_discount) {
         rec.action = Action::Flat;
         rec.quality_flags.push_back("ote_gate");
+        strip_risk_levels_unless_directional(rec);
         return rec;
     }
 
@@ -87,6 +102,7 @@ Recommendation RiskQualityGates::apply(
         if ((current_time_ms - last_structure_event_ms_) > window_ms) {
             rec.action = Action::Flat;
             rec.quality_flags.push_back("no_structure");
+            strip_risk_levels_unless_directional(rec);
             return rec;
         }
     }
@@ -110,6 +126,7 @@ Recommendation RiskQualityGates::apply(
                 // Reset so next window can start fresh
                 burst_window_start_ms_ = kNoEventSentinel;
                 burst_count_           = 0;
+                strip_risk_levels_unless_directional(rec);
                 return rec;
             }
         }
@@ -130,6 +147,7 @@ Recommendation RiskQualityGates::apply(
         if (!plan_ok) {
             rec.action = Action::Flat;
             rec.quality_flags.push_back("plan_incomplete");
+            strip_risk_levels_unless_directional(rec);
             return rec;
         }
     }
@@ -145,8 +163,10 @@ Recommendation RiskQualityGates::apply(
     if (user_state.override_action == "force_flat") {
         rec.action = Action::Flat;
         rec.quality_flags.push_back("user_force_flat");
+        strip_risk_levels_unless_directional(rec);
         return rec;
     }
 
+    strip_risk_levels_unless_directional(rec);
     return rec;
 }

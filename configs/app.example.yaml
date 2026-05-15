@@ -6,8 +6,8 @@ max_symbols: 3                        # Rule R18: не распыляться
 timeframes:
   - { tf: "4H",  role: context   }   # HTF bias
   - { tf: "1H",  role: direction }   # структурный TF
-  - { tf: "15m", role: trigger   }   # поиск сетапа
-  - { tf: "5m",  role: entry     }   # точка входа
+  - { tf: "15m", role: entry   }   # точка входа
+  - { tf: "5m",  role: trigger     }   # поиск сетапа
 
 # ── Прогрев (Rule R27) ───────────────────────────────────────
 warmup_bars:
@@ -81,3 +81,41 @@ pattern_toggles:
 # ── Telemetry / Logging ──────────────────────────────────────
 telemetry_dir: "artifacts/sessions/"
 log_level:     "info"                 # "debug" | "info" | "warn" | "error"
+
+# ── Price action (модификатор confidence, не отдельная стратегия) ──
+price_action:
+  enabled: true
+  min_wick_ratio: 0.55
+  max_body_to_range: 0.25
+  opposite_wick_cap: 0.20
+  rejection_strength_bars: 2
+  pa_confirm_threshold: 2
+  weight_pin: 2
+  weight_inside_breakout: 2
+  weight_three_bar: 2
+  weight_rejection: 3
+  confidence_boost: 0.05
+
+# ── Контекст: объём spike, rolling VWAP, BB/KC squeeze ──
+context_filters:
+  enabled: true
+  volume_ma_period: 20
+  volume_spike_threshold: 1.3
+  volume_spike_boost: 0.03
+  vwap_enabled: true
+  vwap_window_bars: 20
+  vwap_aligned_boost: 0.03
+  vwap_counter_penalty: 0.05
+  squeeze_enabled: true
+  bb_length: 20
+  bb_mult: 2.0
+  kc_length: 20
+  kc_mult: 1.5
+  squeeze_fired_boost: 0.02
+
+# ── ATR уровни SL/TP в Recommendation / JSONL ──
+risk_levels:
+  enabled: true
+  atr_sl_mult: 1.5
+  atr_tp1_mult: 3.0
+  atr_tp2_mult: 6.0

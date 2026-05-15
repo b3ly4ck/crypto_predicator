@@ -354,5 +354,11 @@ std::string ReplayDriver::rec_to_jsonl(const Recommendation& rec) {
     j["tf_trigger"]       = rec.tf_trigger;
     j["context_alignment"]= rec.context_alignment;
     j["setup_kind"]       = setup_kind_to_str(rec.setup_kind);
+    if (rec.stop_loss.has_value())
+        j["stop_loss"] = *rec.stop_loss;
+    if (rec.take_profit_1.has_value())
+        j["take_profit_1"] = *rec.take_profit_1;
+    if (rec.take_profit_2.has_value())
+        j["take_profit_2"] = *rec.take_profit_2;
     return j.dump();
 }

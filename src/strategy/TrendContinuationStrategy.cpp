@@ -1,6 +1,7 @@
 // Реализует: Rule R3; использует entry loose BOS как локальный mBOS-триггер.
 
 #include "TrendContinuationStrategy.h"
+#include "strategy/SignalModifiers.h"
 
 #include <algorithm>
 #include <cmath>
@@ -135,6 +136,15 @@ std::optional<StrategySignal> TrendContinuationStrategy::evaluate(
         sig.contributing_events.push_back("mBOS_Up@" + sig.tf_trigger);
         sig.contributing_events.push_back("HL@" +
                                           std::to_string(ctx.structure.last_hl.value()));
+
+        {
+            std::ostringstream ctx_tags;
+            sig.confidence = signal_modifiers::apply_context_confidence(
+                sig.action, sig.confidence, ctx.features, ctx.config, ctx_tags);
+            sig.rationale += ctx_tags.str();
+        }
+        signal_modifiers::fill_atr_risk_levels(
+            sig.action, *current, ctx.features.atr_14, ctx.config, sig);
         return sig;
     }
 
@@ -177,6 +187,15 @@ std::optional<StrategySignal> TrendContinuationStrategy::evaluate(
         sig.contributing_events.push_back("mBOS_Down@" + sig.tf_trigger);
         sig.contributing_events.push_back("LH@" +
                                           std::to_string(ctx.structure.last_lh.value()));
+
+        {
+            std::ostringstream ctx_tags;
+            sig.confidence = signal_modifiers::apply_context_confidence(
+                sig.action, sig.confidence, ctx.features, ctx.config, ctx_tags);
+            sig.rationale += ctx_tags.str();
+        }
+        signal_modifiers::fill_atr_risk_levels(
+            sig.action, *current, ctx.features.atr_14, ctx.config, sig);
         return sig;
     }
 

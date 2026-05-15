@@ -1,6 +1,7 @@
 // Реализует: Rule R1, R2, R11; Pattern #1 (Liquidity Sweep)
 
 #include "SweepReversalStrategy.h"
+#include "strategy/SignalModifiers.h"
 
 #include <algorithm>
 #include <chrono>
@@ -138,6 +139,17 @@ std::optional<StrategySignal> SweepReversalStrategy::evaluate(const StrategyCont
             for (const auto& lv : swept_ssl)
                 sig.contributing_events.push_back("SSL@" + std::to_string(lv.price));
 
+            {
+                std::ostringstream ctx_tags;
+                sig.confidence = signal_modifiers::apply_context_confidence(
+                    sig.action, sig.confidence, ctx.features, ctx.config, ctx_tags);
+                sig.rationale += ctx_tags.str();
+            }
+            const auto cur_l = ctx.store.get_last(sig.tf_trigger);
+            if (cur_l.has_value())
+                signal_modifiers::fill_atr_risk_levels(
+                    sig.action, *cur_l, ctx.features.atr_14, ctx.config, sig);
+
             return sig;
         }
     }
@@ -172,6 +184,17 @@ std::optional<StrategySignal> SweepReversalStrategy::evaluate(const StrategyCont
 
             for (const auto& lv : swept_bsl)
                 sig.contributing_events.push_back("BSL@" + std::to_string(lv.price));
+
+            {
+                std::ostringstream ctx_tags;
+                sig.confidence = signal_modifiers::apply_context_confidence(
+                    sig.action, sig.confidence, ctx.features, ctx.config, ctx_tags);
+                sig.rationale += ctx_tags.str();
+            }
+            const auto cur_s = ctx.store.get_last(sig.tf_trigger);
+            if (cur_s.has_value())
+                signal_modifiers::fill_atr_risk_levels(
+                    sig.action, *cur_s, ctx.features.atr_14, ctx.config, sig);
 
             return sig;
         }

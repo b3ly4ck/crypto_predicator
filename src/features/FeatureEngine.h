@@ -67,4 +67,7 @@ private:
     std::string effective_loe_mode(const std::string& entry_tf) const;
 
     static SessionTag session_tag_from_string(const std::string& s);
+
+    void compute_pa_and_context(const std::vector<Candle>& candles,
+                                FeatureSnapshot&         snap) const;
 };

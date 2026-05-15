@@ -16,8 +16,9 @@ namespace {
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 Candle make_candle(double open, double high, double low, double close,
-                   int64_t t_ms        = 0,
-                   const std::string& tf = "5m") {
+                   int64_t t_ms          = 0,
+                   const std::string& tf = "5m",
+                   double volume         = 100.0) {
     Candle c{};
     c.open_time_ms  = t_ms;
     c.close_time_ms = t_ms + 300'000;
@@ -25,7 +26,7 @@ Candle make_candle(double open, double high, double low, double close,
     c.high  = high;
     c.low   = low;
     c.close = close;
-    c.volume    = 100.0;
+    c.volume    = volume;
     c.symbol    = "TEST";
     c.timeframe = tf;
     c.is_synthetic = false;
@@ -299,4 +300,91 @@ TEST(FeatureEngine, eq_position_uses_direction_structure_when_bullish) {
     const auto snap = fe.compute(store, "5m", sess, &dir);
     // close 100 in structural range [95,105] → EQ mid
     EXPECT_NEAR(snap.eq_position, 0.5, 1e-9);
+}
+
+TEST(FeatureEngine, detects_bullish_pin_bar) {
+    Config cfg = make_cfg();
+    cfg.price_action.enabled = true;
+    CandleStore store(cfg);
+    auto v = constant_tr_candles(30);
+    v.back() = make_candle(100.0, 101.0, 95.0, 100.5,
+                           static_cast<int64_t>(29) * 300'000LL, "5m");
+    feed(store, v);
+    SessionEngine sess(cfg);
+    FeatureEngine fe(cfg);
+    const auto snap = fe.compute(store, "5m", sess);
+    EXPECT_TRUE(snap.bullish_pin_bar);
+}
+
+TEST(FeatureEngine, volume_spike_when_last_bar_exceeds_threshold) {
+    Config cfg = make_cfg();
+    cfg.context_filters.volume_ma_period       = 10;
+    cfg.context_filters.volume_spike_threshold = 1.3;
+    CandleStore store(cfg);
+    std::vector<Candle> v;
+    for (int i = 0; i < 25; ++i) {
+        const double vol = (i == 24) ? 500.0 : 100.0;
+        v.push_back(make_candle(100.0, 101.0, 99.0, 100.0,
+                                static_cast<int64_t>(i) * 300'000LL, "5m", vol));
+    }
+    feed(store, v);
+    SessionEngine sess(cfg);
+    FeatureEngine fe(cfg);
+    const auto snap = fe.compute(store, "5m", sess);
+    EXPECT_TRUE(snap.volume_spike);
+}
+
+TEST(FeatureEngine, above_vwap_when_close_above_rolling_vwap) {
+    Config cfg = make_cfg();
+    cfg.context_filters.enabled      = true;
+    cfg.context_filters.vwap_enabled = true;
+    cfg.context_filters.vwap_window_bars = 5;
+    CandleStore store(cfg);
+    std::vector<Candle> v;
+    for (int i = 0; i < 20; ++i) {
+        double px = (i >= 15) ? 110.0 : 100.0;
+        double close = px;
+        if (i == 19)
+            close = 112.0;  // строго выше VWAP окна (типично ≈110)
+        v.push_back(make_candle(px, px + 0.5, px - 0.5, close,
+                                static_cast<int64_t>(i) * 300'000LL, "5m", 100.0));
+    }
+    feed(store, v);
+    SessionEngine sess(cfg);
+    FeatureEngine fe(cfg);
+    const auto snap = fe.compute(store, "5m", sess);
+    EXPECT_TRUE(snap.vwap_valid);
+    EXPECT_TRUE(snap.above_vwap);
+}
+
+// Длинная низковолатильная фаза → squeeze на предпоследнем баре; резкий вынос close
+// раздувает BB сильнее относительного расширения KC → squeeze отпускает, squeeze_fired.
+TEST(FeatureEngine, squeeze_fired_after_squeeze_release)
+{
+    Config cfg = make_cfg();
+    cfg.context_filters.enabled         = true;
+    cfg.context_filters.squeeze_enabled = true;
+    cfg.context_filters.bb_length       = 10;
+    cfg.context_filters.kc_length       = 10;
+    cfg.context_filters.bb_mult       = 2.0;
+    cfg.context_filters.kc_mult       = 1.5;
+
+    CandleStore store(cfg);
+    std::vector<Candle> v;
+    v.reserve(42);
+    const int64_t step = 300'000LL;
+    for (int i = 0; i < 40; ++i) {
+        v.push_back(make_candle(100.0, 100.12, 99.88, 100.02,
+                                static_cast<int64_t>(i) * step, "5m", 100.0));
+    }
+    v.push_back(make_candle(100.0, 100.15, 99.85, 100.05,
+                            40LL * step, "5m", 100.0));
+    v.push_back(make_candle(100.0, 118.0, 98.0, 116.0, 41LL * step, "5m", 100.0));
+    feed(store, v);
+    SessionEngine sess(cfg);
+    FeatureEngine fe(cfg);
+
+    const auto snap = fe.compute(store, "5m", sess);
+    EXPECT_FALSE(snap.squeeze);
+    EXPECT_TRUE(snap.squeeze_fired);
 }

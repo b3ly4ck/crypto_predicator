@@ -13,6 +13,7 @@ static Config make_test_config()
     cfg.symbols              = {"BTCUSDT"};
     cfg.max_symbols          = 3;
     cfg.warmup_bars_required = 50;
+    cfg.timezone             = "UTC";
     cfg.timeframes = {
         {"4H","context"}, {"1H","direction"}, {"15m","trigger"}, {"5m","entry"}
     };
@@ -461,4 +462,47 @@ TEST(PolicyAggregator, resolve_best_picks_highest_confidence)
 
     EXPECT_DOUBLE_EQ(rec.confidence, 0.9);
     EXPECT_EQ(rec.ttl_ms, 30LL * 60'000LL);  // Sweep 30 min
+}
+
+// ---------------------------------------------------------------------------
+// Risk levels: SL / TP копируются с победившего StrategySignal
+// ---------------------------------------------------------------------------
+
+TEST(PolicyAggregator, copies_risk_levels_from_winning_signal)
+{
+    Config cfg = make_test_config();
+    PolicyAggregator policy(cfg);
+
+    auto features = make_features(0.3, true, false);
+    auto last     = make_last_rec(Action::Flat, 0.0);
+    auto sig      = make_signal(Action::Long, 0.85, SetupKind::Sweep);
+    sig.stop_loss      = 41'250.0;
+    sig.take_profit_1  = 41'600.0;
+    sig.take_profit_2  = 41'900.0;
+
+    const auto rec =
+        policy.aggregate(std::vector<StrategySignal>{sig}, features, Regime::TrendUp, last, 0LL);
+
+    ASSERT_TRUE(rec.stop_loss.has_value());
+    ASSERT_TRUE(rec.take_profit_1.has_value());
+    ASSERT_TRUE(rec.take_profit_2.has_value());
+    EXPECT_DOUBLE_EQ(*rec.stop_loss, 41'250.0);
+    EXPECT_DOUBLE_EQ(*rec.take_profit_1, 41'600.0);
+    EXPECT_DOUBLE_EQ(*rec.take_profit_2, 41'900.0);
+}
+
+TEST(PolicyAggregator, flat_recommendation_has_no_risk_levels)
+{
+    Config cfg = make_test_config();
+    PolicyAggregator policy(cfg);
+
+    auto features = make_features();
+    auto last     = make_last_rec(Action::Flat, 0.0);
+
+    const auto rec = policy.aggregate({}, features, Regime::Range, last, 0LL);
+
+    EXPECT_EQ(rec.action, Action::Flat);
+    EXPECT_FALSE(rec.stop_loss.has_value());
+    EXPECT_FALSE(rec.take_profit_1.has_value());
+    EXPECT_FALSE(rec.take_profit_2.has_value());
 }
