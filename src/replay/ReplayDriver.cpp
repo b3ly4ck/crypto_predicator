@@ -1,28 +1,18 @@
 #include "ReplayDriver.h"
 
-#include "../detection/FvgDetector.h"
 #include "../detection/PremiumDiscountCalc.h"
 #include "../detection/StructureEngine.h"
 #include "../detection/SwingDetector.h"
 #include "../features/FeatureEngine.h"
 #include "../policy/PolicyAggregator.h"
-#include "../quality/RiskQualityGates.h"
-#include "../quality/UserState.h"
-#include "../quality/UserStateReader.h"
 #include "../regime/RegimeDetector.h"
-#include "../session/SessionEngine.h"
 #include "../store/CandleStore.h"
 #include "../store/LiquidityMap.h"
 #include "../strategy/IStrategy.h"
-#include "../strategy/FvgRebalanceStrategy.h"
 #include "../strategy/SweepReversalStrategy.h"
-#include "../strategy/TrendContinuationStrategy.h"
 
 #include <algorithm>
 #include <array>
-#include <climits>
-#include <ctime>
-#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <optional>
@@ -34,27 +24,6 @@
 namespace {
 
 // ── JSON helpers ────────────────────────────────────────────────────────────
-
-const char* action_to_str(Action a) {
-    switch (a) {
-        case Action::Long:  return "LONG";
-        case Action::Short: return "SHORT";
-        default:            return "FLAT";
-    }
-}
-
-const char* setup_kind_to_str(SetupKind sk) {
-    switch (sk) {
-        case SetupKind::OB:      return "OB";
-        case SetupKind::FVG:     return "FVG";
-        case SetupKind::BOS:     return "BOS";
-        case SetupKind::Sweep:   return "Sweep";
-        case SetupKind::PO3:     return "PO3";
-        case SetupKind::Range:   return "Range";
-        case SetupKind::Unknown:
-        default:                 return "Unknown";
-    }
-}
 
 Candle candle_from_json(const nlohmann::json& j) {
     Candle c{};
@@ -70,9 +39,6 @@ Candle candle_from_json(const nlohmann::json& j) {
     c.is_synthetic  = j.value("is_synthetic", false);
     return c;
 }
-
-// Max FVG zones kept in the active list (prune oldest when exceeded)
-constexpr size_t kMaxActiveFvgs = 50;
 
 }  // namespace
 
@@ -98,19 +64,13 @@ void ReplayDriver::run(const std::string& candles_file) {
     CandleStore            store(cfg_);
     SwingDetector          swing_det(cfg_);
     StructureEngine        struct_eng(cfg_);
-    FvgDetector            fvg_det(cfg_);
     LiquidityMap           liq_map(cfg_);
     FeatureEngine          feat_eng(cfg_);
     RegimeDetector         regime_det(cfg_);
-    SessionEngine          session_eng(cfg_);
     PolicyAggregator       policy(cfg_);
-    RiskQualityGates       gates(cfg_);
-    UserStateReader        user_reader(cfg_);
     SweepReversalStrategy       sweep_strat;  // stateless — config comes via StrategyContext
-    TrendContinuationStrategy   trend_strat;
-    FvgRebalanceStrategy        fvg_strat;
-    const std::array<const IStrategy*, 3> strategies = {
-        &sweep_strat, &trend_strat, &fvg_strat
+    const std::array<const IStrategy*, 1> strategies = {
+        &sweep_strat
     };
 
     // Seed boredom gate so it doesn't block from t=0 (no structure event yet)
@@ -119,8 +79,6 @@ void ReplayDriver::run(const std::string& candles_file) {
     // State persisted across candles
     Recommendation   last_rec{};
     last_rec.action = Action::Flat;
-
-    std::vector<Zone> active_fvgs;
 
     int64_t last_entry_mbos_up_ms   = -1;
     int64_t last_entry_mbos_down_ms = -1;
@@ -134,12 +92,6 @@ void ReplayDriver::run(const std::string& candles_file) {
                   return a.open_time_ms < b.open_time_ms;
               });
 
-    // ── Output JSONL file ────────────────────────────────────────────────────
-    const std::string out_path = make_output_path();
-    std::filesystem::create_directories(
-        std::filesystem::path(out_path).parent_path());
-    std::ofstream out(out_path, std::ios::app);
-
     // ── Main loop ────────────────────────────────────────────────────────────
     for (const auto& candle : candles) {
         const std::string& tf = candle.timeframe;
@@ -152,9 +104,6 @@ void ReplayDriver::run(const std::string& candles_file) {
 
         // 3. If swing: update structure + liquidity map
         if (swing) {
-            // Любой подтверждённый swing продлевает окно R20 (структурная активность).
-            gates.on_structure_event(candle.open_time_ms);
-
             // Add as BSL (buy-side liquidity) if swing high, SSL if swing low
             LiquidityLevel level{};
             level.type           = swing->is_high ? LiquidityType::BSL : LiquidityType::SSL;
@@ -177,29 +126,13 @@ void ReplayDriver::run(const std::string& candles_file) {
             }
         }
 
-        // 4. FVG detection (needs 3 candles)
-        {
-            const auto recent = store.get_recent(tf, 3);
-            if (recent.size() == 3) {
-                const std::array<Candle, 3> triple = {recent[0], recent[1], recent[2]};
-                auto fvg = fvg_det.detect(triple, tf);
-                if (fvg) {
-                    active_fvgs.push_back(*fvg);
-                    // Prune oldest if over limit
-                    if (active_fvgs.size() > kMaxActiveFvgs) {
-                        active_fvgs.erase(active_fvgs.begin());
-                    }
-                }
-            }
-        }
-
         // 5. Produce recommendation only on entry-TF candles
         if (tf != e_tf) continue;
 
         const auto struct_state = struct_eng.get_state(d_tf);
 
         FeatureSnapshot features =
-            feat_eng.compute(store, e_tf, session_eng, &struct_state);
+            feat_eng.compute(store, e_tf, &struct_state);
         features.htf_bias = FeatureEngine::htf_bias_from_structure(
             struct_eng.get_state(c_tf));
 
@@ -216,8 +149,7 @@ void ReplayDriver::run(const std::string& candles_file) {
         // 9. Regime classification
         const Regime regime = regime_det.classify(features, struct_state, d_tf);
 
-        // 10. Session tag (string)
-        const std::string session_tag = session_eng.current_session(candle.open_time_ms);
+        const std::string session_tag = "OFF";
 
         std::optional<StructureEventType> entry_structure_trigger;
         {
@@ -251,7 +183,6 @@ void ReplayDriver::run(const std::string& candles_file) {
             features,
             regime,
             struct_state,
-            active_fvgs,
             active_levels,
             swept_levels,
             session_tag,
@@ -271,17 +202,9 @@ void ReplayDriver::run(const std::string& candles_file) {
         Recommendation rec = policy.aggregate(
             signals, features, regime, last_rec, candle.open_time_ms);
 
-        // 13. Risk/Quality gates
-        const UserState user_state = user_reader.read_current(candle.open_time_ms);
-        rec = gates.apply(rec, features, regime, user_state, candle.open_time_ms);
-
         last_recs_.push_back(rec);
         last_rec = rec;
 
-        // 14. Write to JSONL
-        if (out.is_open()) {
-            out << rec_to_jsonl(rec) << '\n';
-        }
     }
 }
 
@@ -331,34 +254,3 @@ std::string ReplayDriver::direction_tf() const {
     return entry_tf();
 }
 
-std::string ReplayDriver::make_output_path() {
-    const std::time_t ts = std::time(nullptr);
-    return "artifacts/replay_" + std::to_string(ts) + ".jsonl";
-}
-
-std::string ReplayDriver::rec_to_jsonl(const Recommendation& rec) {
-    nlohmann::json j;
-    j["action"]           = action_to_str(rec.action);
-    j["confidence"]       = rec.confidence;
-    if (rec.ttl_ms == std::numeric_limits<int64_t>::max()) {
-        j["ttl_ms"] = "event_driven";
-    } else {
-        j["ttl_ms"] = rec.ttl_ms;
-    }
-    j["invalidation"]     = rec.invalidation;
-    j["rationale"]        = rec.rationale;
-    j["pattern_ids"]      = rec.pattern_ids;
-    j["quality_flags"]    = rec.quality_flags;
-    j["generated_at_ms"]  = rec.generated_at_ms;
-    j["symbol"]           = rec.symbol;
-    j["tf_trigger"]       = rec.tf_trigger;
-    j["context_alignment"]= rec.context_alignment;
-    j["setup_kind"]       = setup_kind_to_str(rec.setup_kind);
-    if (rec.stop_loss.has_value())
-        j["stop_loss"] = *rec.stop_loss;
-    if (rec.take_profit_1.has_value())
-        j["take_profit_1"] = *rec.take_profit_1;
-    if (rec.take_profit_2.has_value())
-        j["take_profit_2"] = *rec.take_profit_2;
-    return j.dump();
-}

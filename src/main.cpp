@@ -1,32 +1,16 @@
-// Entry point: parses CLI args, initialises the full pipeline or runs ReplayDriver.
+// Entry point: parses CLI args and runs offline replay.
 //
 // Modes:
-//   --config <path>                  — live event-loop stub (future: WebSocket ingestion)
 //   --config <path> --replay <file>  — offline replay on a JSON candle fixture
 
 #include "config/Config.h"
 
-#include "detection/FvgDetector.h"
-#include "detection/StructureEngine.h"
-#include "detection/SwingDetector.h"
-#include "features/FeatureEngine.h"
 #include "output/RecommendationPrinter.h"
-#include "policy/PolicyAggregator.h"
-#include "quality/RiskQualityGates.h"
-#include "quality/UserStateReader.h"
-#include "regime/RegimeDetector.h"
 #include "replay/ReplayDriver.h"
-#include "session/SessionEngine.h"
-#include "store/CandleStore.h"
-#include "store/LiquidityMap.h"
-#include "strategy/SweepReversalStrategy.h"
-#include "telemetry/TelemetryLogger.h"
 
-#include <chrono>
 #include <cstring>
 #include <iostream>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace Logger {
@@ -81,47 +65,6 @@ static int run_replay(const Config& cfg, const std::string& candles_file)
     return 0;
 }
 
-static int run_live(const Config& cfg)
-{
-    Logger::info("Mode: LIVE  (event-loop stub — WebSocket ingestion is Phase 7)");
-
-    // Initialise all pipeline components (same as ReplayDriver wires them)
-    CandleStore           store(cfg);
-    SwingDetector         swing_det(cfg);
-    StructureEngine       struct_eng(cfg);
-    FvgDetector           fvg_det(cfg);
-    LiquidityMap          liq_map(cfg);
-    FeatureEngine         feat_eng(cfg);
-    RegimeDetector        regime_det(cfg);
-    SessionEngine         session_eng(cfg);
-    PolicyAggregator      policy(cfg);
-    RiskQualityGates      gates(cfg);
-    UserStateReader       user_reader(cfg);
-    SweepReversalStrategy sweep_strat;
-    TelemetryLogger       telemetry(cfg.telemetry_dir);
-
-    Recommendation last_rec{};
-    last_rec.action = Action::Flat;
-
-    Logger::info("Pipeline initialised. Waiting for market data…");
-    Logger::debug("Components: CandleStore, SwingDetector, StructureEngine, "
-                  "FvgDetector, LiquidityMap, FeatureEngine, RegimeDetector, "
-                  "SessionEngine, PolicyAggregator, RiskQualityGates, "
-                  "UserStateReader, SweepReversalStrategy, TelemetryLogger");
-
-    // Stub tick: one iteration then exit.
-    // Replace with Boost.Asio WebSocket loop in Phase 7.
-    std::this_thread::sleep_for(std::chrono::seconds(1));
-    Logger::info("tick — no market data yet; exiting stub loop.");
-
-    (void)store; (void)swing_det; (void)struct_eng; (void)fvg_det;
-    (void)liq_map; (void)feat_eng; (void)regime_det; (void)session_eng;
-    (void)policy; (void)gates; (void)user_reader; (void)sweep_strat;
-    (void)telemetry; (void)last_rec;
-
-    return 0;
-}
-
 int main(int argc, char* argv[])
 {
     // 1. --config is mandatory
@@ -150,5 +93,9 @@ int main(int argc, char* argv[])
     if (!replay_file.empty()) {
         return run_replay(cfg, replay_file);
     }
-    return run_live(cfg);
+
+    Logger::error("Replay file is required in the compact build.");
+    std::cerr << "[ERROR] Usage: " << argv[0]
+              << " --config <path> --replay <candles.json>\n";
+    return 1;
 }

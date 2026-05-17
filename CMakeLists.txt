@@ -9,7 +9,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(FUTURES_REC_BUILD_TESTS "Build unit tests" ON)
+option(FUTURES_REC_BUILD_TESTS "Build unit tests" OFF)
 
 if(NOT MSVC)
     add_compile_options(-Wall -Wextra -Wpedantic)
@@ -32,25 +32,6 @@ FetchContent_Declare(yaml-cpp
 set(YAML_CPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(YAML_CPP_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(yaml-cpp)
-
-FetchContent_Declare(date
-    GIT_REPOSITORY https://github.com/HowardHinnant/date.git
-    GIT_TAG v3.0.3)
-set(BUILD_TZ_LIB ON CACHE BOOL "" FORCE)
-# Use system IANA timezone database (/usr/share/zoneinfo on macOS/Linux) — Rule R22
-set(USE_SYSTEM_TZ_DB ON CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(date)
-
-if(APPLE AND EXISTS "/opt/homebrew/opt/boost")
-    list(APPEND CMAKE_PREFIX_PATH "/opt/homebrew/opt/boost")
-endif()
-
-find_package(Boost 1.74 COMPONENTS system)
-if(NOT Boost_FOUND)
-    message(WARNING
-        "Boost не найден (компонент system). Установите Boost ≥ 1.74 перед модулем ingestion "
-        "(macOS: brew install boost). Сборка futures_recommender продолжится без Boost.")
-endif()
 
 if(FUTURES_REC_BUILD_TESTS)
     FetchContent_Declare(googletest

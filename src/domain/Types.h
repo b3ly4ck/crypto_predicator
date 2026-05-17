@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <variant>
 #include <vector>
 
 enum class Regime {
@@ -52,26 +51,8 @@ enum class LiquidityType {
     PML    // previous month low
 };
 
-enum class ZoneType {
-    OrderBlock_Bull,
-    OrderBlock_Bear,
-    BreakerBlock_Bull,
-    BreakerBlock_Bear,
-    MitigationBlock_Bull,
-    MitigationBlock_Bear,
-    FVG_Bull,
-    FVG_Bear,
-    WickZone_Bull,
-    WickZone_Bear
-};
-
 enum class SetupKind {
-    OB,      // TTL: до закрытия текущей свечи рабочего TF + ob_extra_bars
-    FVG,     // TTL: fvg_ttl_min минут (фиксированный)
-    BOS,     // TTL: событийный — до следующего BOS/CHOCH против сценария
     Sweep,   // TTL: sweep_ttl_min минут
-    PO3,     // TTL: po3_ttl_min минут
-    Range,   // TTL: range_ttl_min минут
     Unknown  // safe fallback: 15 минут
 };
 
@@ -131,20 +112,6 @@ struct LiquidityLevel {
     std::string   timeframe;
 };
 
-struct Zone {
-    ZoneType    type;
-    double      price_top;
-    double      price_bottom;
-    double      price_mid;           // (price_top + price_bottom) / 2
-    int64_t     formed_time_ms;
-    int64_t     last_touch_ms;
-    int         touch_count;
-    bool        fresh;               // true = не был протестирован
-    double      fill_pct;            // для FVG: 0.0 / 0.5 / 1.0; иначе 0.0
-    std::string timeframe;
-    SetupKind   setup_kind;          // соответствующий setup для TTL selection (Rule R24)
-};
-
 struct FeatureSnapshot {
     // --- Volatility ---
     double atr_14;              // ATR(14) на рабочем TF
@@ -168,13 +135,6 @@ struct FeatureSnapshot {
     // --- LoE gate (Rule R6, R25) ---
     bool   loe_pass;            // true = условие LoE выполнено (bars или energy mode)
 
-    // --- RSI ---
-    double rsi_14;
-    bool   rsi_hidden_div_bull;
-    bool   rsi_hidden_div_bear;
-    bool   rsi_classic_div_bull;
-    bool   rsi_classic_div_bear;
-
     // --- Session ---
     SessionTag  session_tag;
     bool        in_killzone;
@@ -189,26 +149,6 @@ struct FeatureSnapshot {
     // --- HTF Bias (Rules R1-R5) ---
     HtfBias htf_bias = HtfBias::Neutral;
 
-    // --- Price action (entry TF; модификаторы стратегий) ---
-    bool bullish_pin_bar          = false;
-    bool bearish_pin_bar          = false;
-    bool bullish_rejection        = false;
-    bool bearish_rejection        = false;
-    bool inside_breakout_bull     = false;
-    bool inside_breakout_bear     = false;
-    bool three_bar_reversal_bull  = false;
-    bool three_bar_reversal_bear  = false;
-    bool pa_confirmed_bull        = false;
-    bool pa_confirmed_bear        = false;
-
-    // --- Контекст: объём / VWAP / squeeze ---
-    bool   volume_spike    = false;
-    bool   vwap_valid      = false;
-    double rolling_vwap    = 0.0;
-    bool   above_vwap      = false;
-    bool   below_vwap      = false;
-    bool   squeeze         = false;
-    bool   squeeze_fired   = false;
 };
 
 struct StrategySignal {
@@ -221,9 +161,6 @@ struct StrategySignal {
     std::vector<std::string> contributing_events;  // ID событий (BOS, sweep, zone touch)
     int64_t                  generated_at_ms;
 
-    std::optional<double> stop_loss;
-    std::optional<double> take_profit_1;
-    std::optional<double> take_profit_2;
 };
 
 struct Recommendation {
@@ -243,27 +180,6 @@ struct Recommendation {
     /// Победивший сетап после aggregate (для Quality Gates: Rule R5 / FVG rebalance).
     SetupKind setup_kind = SetupKind::Unknown;
 
-    std::optional<double> stop_loss;
-    std::optional<double> take_profit_1;
-    std::optional<double> take_profit_2;
-};
-
-struct MarketContext {
-    std::string                     symbol;
-    std::string                     tf_trigger;
-    FeatureSnapshot                 features;
-    Regime                          regime;
-    double                          regime_confidence;
-    std::vector<Zone>               active_zones;         // из ZoneRegistry
-    std::vector<LiquidityLevel>     liquidity_pools;      // из LiquidityMap
-    std::optional<SwingPoint>       last_swing_high;
-    std::optional<SwingPoint>       last_swing_low;
-    std::vector<StructureEventType> recent_structure;     // последние N событий структуры
-    int64_t                         timestamp_ms;
-};
-
-struct SwingPointDetected {
-    SwingPoint point;
 };
 
 struct LiquiditySweepDetected {
@@ -282,21 +198,3 @@ struct BosDetected {
     int64_t            time_ms;
 };
 
-struct FvgDetected {
-    Zone   zone;
-    double fill_pct;   // 0.0 при обнаружении
-};
-
-struct ZoneTouchDetected {
-    Zone    zone;
-    double  touch_price;
-    double  fill_pct;   // текущий % заполнения зоны (Rule R23 fvg_weights)
-    int64_t time_ms;
-};
-
-using MarketStructureEvent = std::variant<
-    SwingPointDetected,
-    LiquiditySweepDetected,
-    BosDetected,
-    FvgDetected,
-    ZoneTouchDetected>;

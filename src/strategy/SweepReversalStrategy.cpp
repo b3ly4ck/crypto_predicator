@@ -1,11 +1,8 @@
 // Реализует: Rule R1, R2, R11; Pattern #1 (Liquidity Sweep)
 
 #include "SweepReversalStrategy.h"
-#include "strategy/SignalModifiers.h"
 
 #include <algorithm>
-#include <chrono>
-#include <cmath>
 #include <sstream>
 
 bool SweepReversalStrategy::is_ssl_type(LiquidityType t)
@@ -60,20 +57,6 @@ std::vector<LiquidityLevel> SweepReversalStrategy::find_swept_bsl_premium(
     return result;
 }
 
-bool SweepReversalStrategy::has_active_bull_fvg(const std::vector<Zone>& zones)
-{
-    return std::any_of(zones.begin(), zones.end(), [](const Zone& z) {
-        return z.type == ZoneType::FVG_Bull && z.fill_pct < 1.0 && z.fresh;
-    });
-}
-
-bool SweepReversalStrategy::has_active_bear_fvg(const std::vector<Zone>& zones)
-{
-    return std::any_of(zones.begin(), zones.end(), [](const Zone& z) {
-        return z.type == ZoneType::FVG_Bear && z.fill_pct < 1.0 && z.fresh;
-    });
-}
-
 bool SweepReversalStrategy::has_entry_mbos(const StrategyContext& ctx,
                                            StructureEventType     type)
 {
@@ -81,16 +64,14 @@ bool SweepReversalStrategy::has_entry_mbos(const StrategyContext& ctx,
            ctx.entry_structure_trigger.value() == type;
 }
 
-double SweepReversalStrategy::compute_confidence(bool has_mbos, bool has_fvg)
+double SweepReversalStrategy::compute_confidence(bool has_mbos)
 {
     constexpr double kBase = 0.35;
     constexpr double kMbos = 0.2;
-    constexpr double kFvg  = 0.15;
     constexpr double kCap  = 1.0;
 
     double confidence = kBase;
     if (has_mbos) confidence += kMbos;
-    if (has_fvg)  confidence += kFvg;
     return std::min(confidence, kCap);
 }
 
@@ -113,22 +94,20 @@ std::optional<StrategySignal> SweepReversalStrategy::evaluate(const StrategyCont
 
         if (!swept_ssl.empty()) {
             const bool has_mbos = has_entry_mbos(ctx, StructureEventType::mBOS_Up);
-            const bool has_fvg  = has_active_bull_fvg(ctx.active_zones);
 
             // Формирование rationale со ссылкой на правила (Самопроверка 4)
             std::ostringstream rationale;
             rationale << "Rule R1: SSL sweep confirmed";
             rationale << "; discount eq=" << ctx.features.eq_position;
-            if (has_mbos || has_fvg) {
+            if (has_mbos) {
                 rationale << "; confirmations";
                 if (has_mbos) rationale << " [mBOS_Up]";
-                if (has_fvg)  rationale << " [FVG_Bull]";
             }
 
             StrategySignal sig{};
             sig.strategy_id       = id();
             sig.action            = Action::Long;
-            sig.confidence        = compute_confidence(has_mbos, has_fvg);
+            sig.confidence        = compute_confidence(has_mbos);
             sig.setup_kind        = SetupKind::Sweep;
             sig.tf_trigger        = ctx.config.timeframes.empty()
                                         ? "5m"
@@ -138,17 +117,6 @@ std::optional<StrategySignal> SweepReversalStrategy::evaluate(const StrategyCont
 
             for (const auto& lv : swept_ssl)
                 sig.contributing_events.push_back("SSL@" + std::to_string(lv.price));
-
-            {
-                std::ostringstream ctx_tags;
-                sig.confidence = signal_modifiers::apply_context_confidence(
-                    sig.action, sig.confidence, ctx.features, ctx.config, ctx_tags);
-                sig.rationale += ctx_tags.str();
-            }
-            const auto cur_l = ctx.store.get_last(sig.tf_trigger);
-            if (cur_l.has_value())
-                signal_modifiers::fill_atr_risk_levels(
-                    sig.action, *cur_l, ctx.features.atr_14, ctx.config, sig);
 
             return sig;
         }
@@ -160,21 +128,19 @@ std::optional<StrategySignal> SweepReversalStrategy::evaluate(const StrategyCont
 
         if (!swept_bsl.empty()) {
             const bool has_mbos = has_entry_mbos(ctx, StructureEventType::mBOS_Down);
-            const bool has_fvg  = has_active_bear_fvg(ctx.active_zones);
 
             std::ostringstream rationale;
             rationale << "Rule R2: BSL sweep confirmed";
             rationale << "; premium eq=" << ctx.features.eq_position;
-            if (has_mbos || has_fvg) {
+            if (has_mbos) {
                 rationale << "; confirmations";
                 if (has_mbos) rationale << " [mBOS_Down]";
-                if (has_fvg)  rationale << " [FVG_Bear]";
             }
 
             StrategySignal sig{};
             sig.strategy_id       = id();
             sig.action            = Action::Short;
-            sig.confidence        = compute_confidence(has_mbos, has_fvg);
+            sig.confidence        = compute_confidence(has_mbos);
             sig.setup_kind        = SetupKind::Sweep;
             sig.tf_trigger        = ctx.config.timeframes.empty()
                                         ? "5m"
@@ -184,17 +150,6 @@ std::optional<StrategySignal> SweepReversalStrategy::evaluate(const StrategyCont
 
             for (const auto& lv : swept_bsl)
                 sig.contributing_events.push_back("BSL@" + std::to_string(lv.price));
-
-            {
-                std::ostringstream ctx_tags;
-                sig.confidence = signal_modifiers::apply_context_confidence(
-                    sig.action, sig.confidence, ctx.features, ctx.config, ctx_tags);
-                sig.rationale += ctx_tags.str();
-            }
-            const auto cur_s = ctx.store.get_last(sig.tf_trigger);
-            if (cur_s.has_value())
-                signal_modifiers::fill_atr_risk_levels(
-                    sig.action, *cur_s, ctx.features.atr_14, ctx.config, sig);
 
             return sig;
         }

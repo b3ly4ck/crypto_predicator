@@ -1,20 +1,13 @@
 # ── Инструменты ──────────────────────────────────────────────
-symbols:     ["BTCUSDT", "ETHUSDT"]
-max_symbols: 3                        # Rule R18: не распыляться
+symbols: ["BTCUSDT"]
 
 # ── Стек таймфреймов (Rule R9) ───────────────────────────────
 timeframes:
-  - { tf: "4H",  role: context   }   # HTF bias
-  - { tf: "1H",  role: direction }   # структурный TF
-  - { tf: "15m", role: entry   }   # точка входа
-  - { tf: "5m",  role: trigger     }   # поиск сетапа
+  - { tf: "5m", role: entry }
 
 # ── Прогрев (Rule R27) ───────────────────────────────────────
 warmup_bars:
-  context:   20                    # 4H: HTF bias без 200+ часов обязательного прогрева
-  direction: 30                    # 1H
-  trigger:   40                    # 15m
-  entry:     50                    # 5m
+  entry: 50
 
 # ── Детекция структуры ───────────────────────────────────────
 swing_window:        5                # 3 или 5 баров
@@ -22,11 +15,7 @@ minor_sweep_atr_mult: 0.2             # Rule R11: порог глубины swee
 
 # ── TTL по типу сетапа (Rule R24) ───────────────────────────
 ttl:
-  ob_extra_bars:  1                   # OB TTL = конец бара + N баров
-  fvg_ttl_min:   15                   # FVG TTL (мин)
   sweep_ttl_min: 30                   # Sweep TTL (мин)
-  po3_ttl_min:   240                  # PO3 TTL (мин)
-  range_ttl_min: 60                   # Range TTL (мин)
 
 # ── OTE / premium-discount (Rule R5) ─────────────────────────
 ote_range:
@@ -35,87 +24,21 @@ ote_range:
 
 # ── Policy ───────────────────────────────────────────────────
 confidence_delta_for_flip: 0.15       # Rule R7: anti-churn
-no_structure_window_min:   120       # Rule R20: boredom gate (минуты без structural refresh)
-boredom_signal_burst_count: 3         # Rule R21: overconfidence gate
 entry_trigger_ttl_bars:    3          # loose-BOS на entry TF считается mBOS N баров (R3)
 
 # ── LoE momentum gate (Rule R6, R25) ─────────────────────────
 loe_mode:          "energy"           # "bars" | "energy"
-loe_action_on_fail: "reduce"          # "reduce" | "block"
-
-# ── Пользовательское состояние (Rule R19) ───────────────────
-user_state_journal:        "artifacts/user_state.jsonl"   # опционально
-user_state_confidence_mult: 0.6
-
-# ── Сессии / killzone (Rule R12, R22) ────────────────────────
-timezone: "Europe/Kyiv"               # IANA name
-outside_kz_mode: "reduce_confidence" # "flat" | "reduce_confidence"
-session_windows:
-  LO:  { start: "09:00", end: "12:00", enabled: true }
-  NYO: { start: "14:00", end: "17:00", enabled: true }
-  LC:  { start: "17:00", end: "19:00", enabled: true }
-  AO:  { start: "02:00", end: "07:00", enabled: true }
 
 # ── BOS-режим (Rule R10) ─────────────────────────────────────
 bos_mode_by_role:
-  context:   strict
-  direction: strict
-  trigger:   loose
   entry:     loose
-
-# ── FVG weights (Rule R23) ───────────────────────────────────
-fvg_weights:
-  start: 0.6
-  mid:   1.0
-  full:  0.4
 
 # ── Risk gates ───────────────────────────────────────────────
 max_vol_ratio:    3.0                 # Rule R8
 min_spread_proxy: 0.0001              # Rule R8
-max_staleness_ms: 60000
 
 # ── Стратегии ────────────────────────────────────────────────
 pattern_toggles:
   sweep_reversal: true
 
-# ── Telemetry / Logging ──────────────────────────────────────
-telemetry_dir: "artifacts/sessions/"
 log_level:     "info"                 # "debug" | "info" | "warn" | "error"
-
-# ── Price action (модификатор confidence, не отдельная стратегия) ──
-price_action:
-  enabled: true
-  min_wick_ratio: 0.55
-  max_body_to_range: 0.25
-  opposite_wick_cap: 0.20
-  rejection_strength_bars: 2
-  pa_confirm_threshold: 2
-  weight_pin: 2
-  weight_inside_breakout: 2
-  weight_three_bar: 2
-  weight_rejection: 3
-  confidence_boost: 0.05
-
-# ── Контекст: объём spike, rolling VWAP, BB/KC squeeze ──
-context_filters:
-  enabled: true
-  volume_ma_period: 20
-  volume_spike_threshold: 1.3
-  volume_spike_boost: 0.03
-  vwap_enabled: true
-  vwap_window_bars: 20
-  vwap_aligned_boost: 0.03
-  vwap_counter_penalty: 0.05
-  squeeze_enabled: true
-  bb_length: 20
-  bb_mult: 2.0
-  kc_length: 20
-  kc_mult: 1.5
-  squeeze_fired_boost: 0.02
-
-# ── ATR уровни SL/TP в Recommendation / JSONL ──
-risk_levels:
-  enabled: true
-  atr_sl_mult: 1.5
-  atr_tp1_mult: 3.0
-  atr_tp2_mult: 6.0

@@ -42,12 +42,7 @@ std::string PolicyAggregator::pattern_id_str(const StrategySignal& sig)
 {
     const std::string kind = [&] {
         switch (sig.setup_kind) {
-            case SetupKind::OB:      return std::string("OB");
-            case SetupKind::FVG:     return std::string("FVG");
-            case SetupKind::BOS:     return std::string("BOS");
             case SetupKind::Sweep:   return std::string("Sweep");
-            case SetupKind::PO3:     return std::string("PO3");
-            case SetupKind::Range:   return std::string("Range");
             case SetupKind::Unknown: return std::string("Unknown");
         }
         return std::string("Unknown");
@@ -110,34 +105,8 @@ int64_t PolicyAggregator::compute_ttl(const StrategySignal& signal,
     constexpr int64_t kFallbackMin = 15;
 
     switch (signal.setup_kind) {
-
-        case SetupKind::OB: {
-            // До конца текущего бара + ob_extra_bars баров (POLICY_TTL_LOGIC.md)
-            const int64_t dur            = tf_duration_ms(signal.tf_trigger);
-            const int64_t bar_open       = (current_time_ms / dur) * dur;
-            const int64_t bar_close      = bar_open + dur;
-            const int64_t extra          = static_cast<int64_t>(cfg_.ttl.ob_extra_bars) * dur;
-            return bar_close + extra;
-        }
-
-        case SetupKind::FVG:
-            return current_time_ms + static_cast<int64_t>(cfg_.ttl.fvg_ttl_min) * kMsPerMin;
-
-        case SetupKind::BOS:
-            // Событийный TTL — рекомендация живёт до следующего BOS против сценария
-            // В JSON/CLI output → "event_driven" (POLICY_TTL_LOGIC.md §Сериализация)
-            return INT64_MAX;
-
         case SetupKind::Sweep:
             return current_time_ms + static_cast<int64_t>(cfg_.ttl.sweep_ttl_min) * kMsPerMin;
-
-        case SetupKind::PO3:
-            return current_time_ms + static_cast<int64_t>(cfg_.ttl.po3_ttl_min) * kMsPerMin;
-
-        case SetupKind::Range:
-            // POLICY_TTL_LOGIC.md зафиксировано: range_ttl_min — отдельный ключ, не fallback po3
-            return current_time_ms + static_cast<int64_t>(cfg_.ttl.range_ttl_min) * kMsPerMin;
-
         case SetupKind::Unknown:
         default:
             return current_time_ms + kFallbackMin * kMsPerMin;
@@ -198,7 +167,7 @@ Recommendation PolicyAggregator::aggregate(
     const int64_t kMsPerMin    = 60'000LL;
     // Absolute expiry for short-lived forced-FLAT states (absolute timestamp)
     const int64_t short_ttl_ms = current_time_ms +
-                                 static_cast<int64_t>(cfg_.ttl.fvg_ttl_min) * kMsPerMin;
+                                 static_cast<int64_t>(cfg_.ttl.sweep_ttl_min) * kMsPerMin;
 
     // =========================================================================
     // 0. Forced FLAT (bypass anti-churn)
@@ -249,15 +218,12 @@ Recommendation PolicyAggregator::aggregate(
     // Числа 0.5 / 0.62 / 0.79 не используются здесь напрямую (Самопроверка 4)
     // =========================================================================
 
-    // FVG rebalance часто тестирует зону выше/ниже EQ; OTE по rolling-range не применяем (Rule R4/R23).
-    const bool ote_applies = (best.setup_kind != SetupKind::FVG);
-
-    if (ote_applies && best.action == Action::Long && features.in_premium)
+    if (best.action == Action::Long && features.in_premium)
         return make_forced_flat({"ote_gate"},
                                 "Rule R5: OTE gate — LONG blocked in premium zone",
                                 features, regime, current_time_ms, short_ttl_ms);
 
-    if (ote_applies && best.action == Action::Short && features.in_discount)
+    if (best.action == Action::Short && features.in_discount)
         return make_forced_flat({"ote_gate"},
                                 "Rule R5: OTE gate — SHORT blocked in discount zone",
                                 features, regime, current_time_ms, short_ttl_ms);
@@ -299,8 +265,5 @@ Recommendation PolicyAggregator::aggregate(
     rec.tf_trigger        = best.tf_trigger;
     rec.regime            = regime;
     rec.setup_kind        = best.setup_kind;
-    rec.stop_loss         = best.stop_loss;
-    rec.take_profit_1     = best.take_profit_1;
-    rec.take_profit_2     = best.take_profit_2;
     return rec;
 }

@@ -7,7 +7,7 @@
 //   4. Найти swept SSL/EQL/PDL в discount зоне (features.in_discount)
 //   5. Sweep depth верифицирован: level.sweep_depth_atr >= config.minor_sweep_atr_mult
 //   6. mBOS подтверждение опционально: без него сигнал остаётся допустимым
-//   7. Confidence = 0.35 base +0.2 за mBOS +0.15 за FVG, cap 1.0
+//   7. Confidence = 0.35 base +0.2 за mBOS, cap 1.0
 //
 // Логика R2 (SHORT) — зеркально через BSL/EQH/PDH + premium + bearish_structure.
 
@@ -39,13 +39,8 @@ private:
         const FeatureSnapshot&             features,
         const Config&                      config) const;
 
-    // Есть ли активная (не заполненная полностью) bullish FVG в зонах
-    static bool has_active_bull_fvg(const std::vector<Zone>& zones);
-    // Есть ли активная bearish FVG
-    static bool has_active_bear_fvg(const std::vector<Zone>& zones);
-
     static bool has_entry_mbos(const StrategyContext& ctx, StructureEventType type);
 
-    // Confidence = min(0.35 + 0.2*mBOS + 0.15*FVG, 1.0)
-    static double compute_confidence(bool has_mbos, bool has_fvg);
+    // Confidence = min(0.35 + 0.2*mBOS, 1.0)
+    static double compute_confidence(bool has_mbos);
 };

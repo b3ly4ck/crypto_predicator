@@ -56,12 +56,7 @@ inline const char* RecommendationPrinter::regime_str(Regime r) {
 
 inline const char* RecommendationPrinter::setup_kind_str(SetupKind sk) {
     switch (sk) {
-        case SetupKind::OB:      return "OB";
-        case SetupKind::FVG:     return "FVG";
-        case SetupKind::BOS:     return "BOS";
         case SetupKind::Sweep:   return "Sweep";
-        case SetupKind::PO3:     return "PO3";
-        case SetupKind::Range:   return "Range";
         case SetupKind::Unknown:
         default:                 return "Unknown";
     }
