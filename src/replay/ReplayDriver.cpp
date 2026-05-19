@@ -13,8 +13,11 @@
 
 #include <algorithm>
 #include <array>
+#include <ctime>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -24,6 +27,23 @@
 namespace {
 
 // ── JSON helpers ────────────────────────────────────────────────────────────
+
+const char* action_to_str(Action action) {
+    switch (action) {
+        case Action::Long:  return "LONG";
+        case Action::Short: return "SHORT";
+        case Action::Flat:  return "FLAT";
+    }
+    return "UNKNOWN";
+}
+
+const char* setup_kind_to_str(SetupKind setup) {
+    switch (setup) {
+        case SetupKind::Sweep:   return "Sweep";
+        case SetupKind::Unknown: return "Unknown";
+    }
+    return "Unknown";
+}
 
 Candle candle_from_json(const nlohmann::json& j) {
     Candle c{};
@@ -38,6 +58,30 @@ Candle candle_from_json(const nlohmann::json& j) {
     c.timeframe     = j.value("timeframe", "5m");
     c.is_synthetic  = j.value("is_synthetic", false);
     return c;
+}
+
+std::string make_output_path() {
+    const std::time_t ts = std::time(nullptr);
+    return "artifacts/replay_" + std::to_string(ts) + ".jsonl";
+}
+
+std::string rec_to_jsonl(const Recommendation& rec) {
+    nlohmann::json j;
+    j["action"] = action_to_str(rec.action);
+    j["confidence"] = rec.confidence;
+    j["ttl_ms"] = rec.ttl_ms == std::numeric_limits<int64_t>::max()
+        ? nlohmann::json("event_driven")
+        : nlohmann::json(rec.ttl_ms);
+    j["rationale"] = rec.rationale;
+    j["invalidation"] = rec.invalidation;
+    j["pattern_ids"] = rec.pattern_ids;
+    j["quality_flags"] = rec.quality_flags;
+    j["generated_at_ms"] = rec.generated_at_ms;
+    j["symbol"] = rec.symbol;
+    j["tf_trigger"] = rec.tf_trigger;
+    j["context_alignment"] = rec.context_alignment;
+    j["setup_kind"] = setup_kind_to_str(rec.setup_kind);
+    return j.dump();
 }
 
 }  // namespace
@@ -91,6 +135,15 @@ void ReplayDriver::run(const std::string& candles_file) {
               [](const Candle& a, const Candle& b) {
                   return a.open_time_ms < b.open_time_ms;
               });
+
+    const std::string out_path = make_output_path();
+    std::filesystem::create_directories(std::filesystem::path(out_path).parent_path());
+    std::ofstream out(out_path, std::ios::trunc);
+    if (!out.is_open()) {
+        std::cerr << "[ReplayDriver] Cannot open output file: " << out_path << '\n';
+        return;
+    }
+    std::cout << "[ReplayDriver] Writing recommendations to " << out_path << '\n';
 
     // ── Main loop ────────────────────────────────────────────────────────────
     for (const auto& candle : candles) {
@@ -205,6 +258,7 @@ void ReplayDriver::run(const std::string& candles_file) {
         last_recs_.push_back(rec);
         last_rec = rec;
 
+        out << rec_to_jsonl(rec) << '\n';
     }
 }
 
