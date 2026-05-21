@@ -6,9 +6,9 @@
 #include <string>
 #include <vector>
 
-// Iterates a JSON candle fixture through the full pipeline and collects
-// Recommendations for testing and off-line analysis.
-//
+
+
+
 class ReplayDriver {
 public:
     explicit ReplayDriver(const Config& config);

@@ -26,7 +26,7 @@
 
 namespace {
 
-// ── JSON helpers ────────────────────────────────────────────────────────────
+
 
 const char* action_to_str(Action action) {
     switch (action) {
@@ -84,13 +84,13 @@ std::string rec_to_jsonl(const Recommendation& rec) {
     return j.dump();
 }
 
-}  // namespace
+}  
 
-// ── Ctor ────────────────────────────────────────────────────────────────────
+
 
 ReplayDriver::ReplayDriver(const Config& config) : cfg_(config) {}
 
-// ── Public API ──────────────────────────────────────────────────────────────
+
 
 const std::vector<Recommendation>& ReplayDriver::last_recommendations() const {
     return last_recs_;
@@ -99,12 +99,12 @@ const std::vector<Recommendation>& ReplayDriver::last_recommendations() const {
 void ReplayDriver::run(const std::string& candles_file) {
     last_recs_.clear();
 
-    // Determine TF roles
+    
     const std::string e_tf = entry_tf();
     const std::string c_tf = context_tf();
     const std::string d_tf = direction_tf();
 
-    // Initialise all pipeline components
+    
     CandleStore            store(cfg_);
     SwingDetector          swing_det(cfg_);
     StructureEngine        struct_eng(cfg_);
@@ -112,22 +112,22 @@ void ReplayDriver::run(const std::string& candles_file) {
     FeatureEngine          feat_eng(cfg_);
     RegimeDetector         regime_det(cfg_);
     PolicyAggregator       policy(cfg_);
-    SweepReversalStrategy       sweep_strat;  // stateless — config comes via StrategyContext
+    SweepReversalStrategy       sweep_strat;  
     const std::array<const IStrategy*, 1> strategies = {
         &sweep_strat
     };
 
-    // Seed boredom gate so it doesn't block from t=0 (no structure event yet)
-    // Sentinel (-1) means "never" — gate inactive until first event.
+    
+    
 
-    // State persisted across candles
+    
     Recommendation   last_rec{};
     last_rec.action = Action::Flat;
 
     int64_t last_entry_mbos_up_ms   = -1;
     int64_t last_entry_mbos_down_ms = -1;
 
-    // ── Load candles ────────────────────────────────────────────────────────
+    
     auto candles = load_candles(candles_file);
     if (candles.empty()) return;
 
@@ -145,19 +145,19 @@ void ReplayDriver::run(const std::string& candles_file) {
     }
     std::cout << "[ReplayDriver] Writing recommendations to " << out_path << '\n';
 
-    // ── Main loop ────────────────────────────────────────────────────────────
+    
     for (const auto& candle : candles) {
         const std::string& tf = candle.timeframe;
 
-        // 1. Ingest candle into store (push uses candle.timeframe internally)
+        
         store.push(candle);
 
-        // 2. Swing detection
+        
         auto swing = swing_det.on_candle(candle, tf);
 
-        // 3. If swing: update structure + liquidity map
+        
         if (swing) {
-            // Add as BSL (buy-side liquidity) if swing high, SSL if swing low
+            
             LiquidityLevel level{};
             level.type           = swing->is_high ? LiquidityType::BSL : LiquidityType::SSL;
             level.price          = swing->price;
@@ -167,7 +167,7 @@ void ReplayDriver::run(const std::string& candles_file) {
             level.timeframe      = tf;
             liq_map.add_level(level);
 
-            // StructureEngine processes provisional swings too (it filters internally)
+            
             const auto bos_events = struct_eng.on_swing(*swing, tf);
             for (const auto& bos : bos_events) {
                 if (tf == e_tf && bos.mode == BosMode::Loose) {
@@ -179,7 +179,7 @@ void ReplayDriver::run(const std::string& candles_file) {
             }
         }
 
-        // 5. Produce recommendation only on entry-TF candles
+        
         if (tf != e_tf) continue;
 
         const auto struct_state = struct_eng.get_state(d_tf);
@@ -189,17 +189,17 @@ void ReplayDriver::run(const std::string& candles_file) {
         features.htf_bias = FeatureEngine::htf_bias_from_structure(
             struct_eng.get_state(c_tf));
 
-        // 7. Sweep detection — mark levels in LiquidityMap using current ATR
+        
         (void)liq_map.try_mark_sweeps(candle.high, features.atr_14, tf,
                                        candle.open_time_ms, false);
         (void)liq_map.try_mark_sweeps(candle.low,  features.atr_14, tf,
                                        candle.open_time_ms, false);
 
-        // 8. Active / swept liquidity levels on entry TF
+        
         const auto active_levels = liq_map.get_active_levels(tf);
         const auto swept_levels  = liq_map.get_swept_levels(tf);
 
-        // 9. Regime classification
+        
         const Regime regime = regime_det.classify(features, struct_state, d_tf);
 
         const std::string session_tag = "OFF";
@@ -230,7 +230,7 @@ void ReplayDriver::run(const std::string& candles_file) {
             }
         }
 
-        // 11. Collect strategy signals (polymorphic IStrategy calls)
+        
         StrategyContext ctx{
             store,
             features,
@@ -251,7 +251,7 @@ void ReplayDriver::run(const std::string& candles_file) {
             }
         }
 
-        // 12. Policy aggregation
+        
         Recommendation rec = policy.aggregate(
             signals, features, regime, last_rec, candle.open_time_ms);
 
@@ -262,7 +262,7 @@ void ReplayDriver::run(const std::string& candles_file) {
     }
 }
 
-// ── Private helpers ──────────────────────────────────────────────────────────
+
 
 std::vector<Candle> ReplayDriver::load_candles(const std::string& path) const {
     std::ifstream file(path);
@@ -304,7 +304,7 @@ std::string ReplayDriver::direction_tf() const {
     for (const auto& tfe : cfg_.timeframes) {
         if (tfe.role == "direction") return tfe.tf;
     }
-    // Fallback: use entry TF for structure state if no explicit direction TF
+    
     return entry_tf();
 }
 

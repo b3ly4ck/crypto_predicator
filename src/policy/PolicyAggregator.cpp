@@ -1,5 +1,5 @@
-// Реализует: Rule R5 (OTE gate), R7 (anti-churn), R8 (risk gate), R24 (TTL)
-// Контракт: docs/contracts/POLICY_TTL_LOGIC.md
+
+
 
 #include "PolicyAggregator.h"
 
@@ -10,9 +10,9 @@
 #include <stdexcept>
 #include <unordered_map>
 
-// ---------------------------------------------------------------------------
-// tf_duration_ms — локальная копия (не зависим от store)
-// ---------------------------------------------------------------------------
+
+
+
 
 int64_t PolicyAggregator::tf_duration_ms(const std::string& tf)
 {
@@ -28,15 +28,15 @@ int64_t PolicyAggregator::tf_duration_ms(const std::string& tf)
     return it->second;
 }
 
-// ---------------------------------------------------------------------------
-// PolicyAggregator
-// ---------------------------------------------------------------------------
+
+
+
 
 PolicyAggregator::PolicyAggregator(const Config& config) : cfg_(config) {}
 
-// ---------------------------------------------------------------------------
-// Вспомогательные
-// ---------------------------------------------------------------------------
+
+
+
 
 std::string PolicyAggregator::pattern_id_str(const StrategySignal& sig)
 {
@@ -93,10 +93,10 @@ Recommendation PolicyAggregator::make_forced_flat(
     return rec;
 }
 
-// ---------------------------------------------------------------------------
-// Rule R24: compute_ttl
-// Числовые константы только через cfg_ — не захардкожены (Самопроверка 4)
-// ---------------------------------------------------------------------------
+
+
+
+
 
 int64_t PolicyAggregator::compute_ttl(const StrategySignal& signal,
                                       int64_t               current_time_ms) const
@@ -113,26 +113,26 @@ int64_t PolicyAggregator::compute_ttl(const StrategySignal& signal,
     }
 }
 
-// ---------------------------------------------------------------------------
-// Rule R7: anti-churn
-// ---------------------------------------------------------------------------
+
+
+
 
 bool PolicyAggregator::should_flip(const Recommendation& last,
                                    Action                new_action,
                                    double                new_confidence) const
 {
-    // Если предыдущее — FLAT, всегда разрешаем переход в LONG/SHORT
+    
     if (last.action == Action::Flat) return true;
-    // Если новое — тот же action (обновление confidence), не anti-churn
+    
     if (new_action == last.action)   return true;
-    // Разные направления: проверяем порог (R7)
+    
     return (new_confidence - last.confidence) >= cfg_.confidence_delta_for_flip;
 }
 
-// ---------------------------------------------------------------------------
-// Выбор лучшего сигнала
-// POLICY_TTL_LOGIC.md: max confidence → при равенстве → min TTL
-// ---------------------------------------------------------------------------
+
+
+
+
 
 const StrategySignal& PolicyAggregator::resolve_best(
     const std::vector<StrategySignal>& signals,
@@ -145,7 +145,7 @@ const StrategySignal& PolicyAggregator::resolve_best(
         if (s.confidence > best->confidence) {
             best = &s;
         } else if (s.confidence == best->confidence) {
-            // При равном confidence — берём более консервативный (меньший TTL)
+            
             if (compute_ttl(s, current_time_ms) < compute_ttl(*best, current_time_ms))
                 best = &s;
         }
@@ -153,9 +153,9 @@ const StrategySignal& PolicyAggregator::resolve_best(
     return *best;
 }
 
-// ---------------------------------------------------------------------------
-// aggregate — главный метод
-// ---------------------------------------------------------------------------
+
+
+
 
 Recommendation PolicyAggregator::aggregate(
     const std::vector<StrategySignal>& signals,
@@ -165,44 +165,44 @@ Recommendation PolicyAggregator::aggregate(
     int64_t                            current_time_ms)
 {
     const int64_t kMsPerMin    = 60'000LL;
-    // Absolute expiry for short-lived forced-FLAT states (absolute timestamp)
+    
     const int64_t short_ttl_ms = current_time_ms +
                                  static_cast<int64_t>(cfg_.ttl.sweep_ttl_min) * kMsPerMin;
 
-    // =========================================================================
-    // 0. Forced FLAT (bypass anti-churn)
-    // =========================================================================
+    
+    
+    
 
-    // Rule R27: Warmup — ttl_ms = 0
+    
     if (regime == Regime::Warmup)
         return make_forced_flat({"warmup"},
                                 "Rule R27: warmup — insufficient data on all TF",
-                                features, regime, current_time_ms, /*ttl_ms=*/0);
+                                features, regime, current_time_ms, 0);
 
-    // Rule R8: LowLiq
+    
     if (regime == Regime::LowLiq)
         return make_forced_flat({"low_liq"},
                                 "Rule R8: forced FLAT — low liquidity",
                                 features, regime, current_time_ms, short_ttl_ms);
 
-    // Rule R8: HighVol
+    
     if (regime == Regime::HighVol)
         return make_forced_flat({"high_vol"},
                                 "Rule R8: forced FLAT — high volatility",
                                 features, regime, current_time_ms, short_ttl_ms);
 
-    // =========================================================================
-    // 1. Нет сигналов → FLAT
-    // =========================================================================
+    
+    
+    
 
     if (signals.empty())
         return make_forced_flat({},
                                 "no strategy signals",
                                 features, regime, current_time_ms, short_ttl_ms);
 
-    // =========================================================================
-    // 2. Выбрать лучший сигнал
-    // =========================================================================
+    
+    
+    
 
     std::vector<StrategySignal> adjusted_signals = signals;
     for (auto& signal : adjusted_signals) {
@@ -212,11 +212,11 @@ Recommendation PolicyAggregator::aggregate(
 
     const StrategySignal& best = resolve_best(adjusted_signals, current_time_ms);
 
-    // =========================================================================
-    // 3. Rule R5: OTE gate
-    // Используем features.in_premium / features.in_discount (вычислены через конфиг)
-    // Числа 0.5 / 0.62 / 0.79 не используются здесь напрямую (Самопроверка 4)
-    // =========================================================================
+    
+    
+    
+    
+    
 
     if (best.action == Action::Long && features.in_premium)
         return make_forced_flat({"ote_gate"},
@@ -228,24 +228,24 @@ Recommendation PolicyAggregator::aggregate(
                                 "Rule R5: OTE gate — SHORT blocked in discount zone",
                                 features, regime, current_time_ms, short_ttl_ms);
 
-    // =========================================================================
-    // 4. Rule R7: anti-churn
-    // =========================================================================
+    
+    
+    
 
     if (!should_flip(last_rec, best.action, best.confidence))
         return last_rec;
 
-    // =========================================================================
-    // 5. Rule R24: compute TTL
-    // =========================================================================
+    
+    
+    
 
     const int64_t ttl_ms = compute_ttl(best, current_time_ms);
 
-    // =========================================================================
-    // 6. Build Recommendation
-    // =========================================================================
+    
+    
+    
 
-    // Собрать pattern_ids всех сигналов (POLICY_TTL_LOGIC.md)
+    
     std::vector<std::string> pattern_ids;
     for (const auto& s : adjusted_signals)
         pattern_ids.push_back(pattern_id_str(s));

@@ -1,44 +1,44 @@
-# ── Инструменты ──────────────────────────────────────────────
+
 symbols: ["BTCUSDT"]
 
-# ── Стек таймфреймов (Rule R9) ───────────────────────────────
+
 timeframes:
   - { tf: "5m", role: entry }
 
-# ── Прогрев (Rule R27) ───────────────────────────────────────
+
 warmup_bars:
   entry: 50
 
-# ── Детекция структуры ───────────────────────────────────────
-swing_window:        5                # 3 или 5 баров
-minor_sweep_atr_mult: 0.2             # Rule R11: порог глубины sweep
 
-# ── TTL по типу сетапа (Rule R24) ───────────────────────────
+swing_window:        5
+minor_sweep_atr_mult: 0.2
+
+
 ttl:
-  sweep_ttl_min: 30                   # Sweep TTL (мин)
+  sweep_ttl_min: 30
 
-# ── OTE / premium-discount (Rule R5) ─────────────────────────
+
 ote_range:
   low:  0.62
   high: 0.79
 
-# ── Policy ───────────────────────────────────────────────────
-confidence_delta_for_flip: 0.15       # Rule R7: anti-churn
-entry_trigger_ttl_bars:    3          # loose-BOS на entry TF считается mBOS N баров (R3)
 
-# ── LoE momentum gate (Rule R6, R25) ─────────────────────────
-loe_mode:          "energy"           # "bars" | "energy"
+confidence_delta_for_flip: 0.15
+entry_trigger_ttl_bars:    3
 
-# ── BOS-режим (Rule R10) ─────────────────────────────────────
+
+loe_mode:          "energy"
+
+
 bos_mode_by_role:
   entry:     loose
 
-# ── Risk gates ───────────────────────────────────────────────
-max_vol_ratio:    3.0                 # Rule R8
-min_spread_proxy: 0.0001              # Rule R8
 
-# ── Стратегии ────────────────────────────────────────────────
+max_vol_ratio:    3.0
+min_spread_proxy: 0.0001
+
+
 pattern_toggles:
   sweep_reversal: true
 
-log_level:     "info"                 # "debug" | "info" | "warn" | "error"
+log_level:     "info"

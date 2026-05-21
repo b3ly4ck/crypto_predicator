@@ -6,15 +6,15 @@
 #include <sstream>
 #include <string>
 
-// Formats Recommendation for human-readable console / log output.
-// Separate from TelemetryLogger (which writes machine-readable JSONL).
+
+
 class RecommendationPrinter {
 public:
-    // Print one-line summary to stdout.
+    
     static void print(const Recommendation& rec);
 
-    // Return a compact single-line string:
-    //   "[LONG|SHORT|FLAT] conf=0.72  ttl=+30m  regime=TrendUp  flags=[]  @ BTCUSDT/5m"
+    
+    
     [[nodiscard]] static std::string format_line(const Recommendation& rec);
 
 private:
@@ -25,8 +25,8 @@ private:
     static std::string flags_str(const std::vector<std::string>& flags);
 };
 
-// ── Inline implementation ──────────────────────────────────────────────────
-// Kept header-only to avoid a separate .cpp for a pure formatting utility.
+
+
 
 #include <algorithm>
 #include <climits>

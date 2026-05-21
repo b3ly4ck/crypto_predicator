@@ -1,4 +1,4 @@
-// Реализует: Rule R5; Glossary: EQ, OTE, Premium, Discount
+
 
 #include "PremiumDiscountCalc.h"
 

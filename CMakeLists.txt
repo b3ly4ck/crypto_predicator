@@ -15,12 +15,12 @@ if(NOT MSVC)
     add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# --- Dependencies: FetchContent (alternativa — vcpkg/conan по желанию) ---
+
 include(FetchContent)
 
 set(FETCHCONTENT_QUIET OFF)
 
-# nlohmann/json (header-only)
+
 FetchContent_Declare(json
     GIT_REPOSITORY https://github.com/nlohmann/json.git
     GIT_TAG v3.11.3)

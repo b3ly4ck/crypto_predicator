@@ -1,4 +1,4 @@
-// Реализует: Rules R1, R2, R11; Glossary: BSL, SSL, PDH/PDL, PMH/PWH/PML/PWL, EQH/EQL
+
 
 #include "LiquidityMap.h"
 
@@ -68,7 +68,7 @@ std::optional<double> LiquidityMap::penetration_depth_atr(LiquidityType type,
         if (sweep_price < level_price) return std::nullopt;
         return (sweep_price - level_price) / atr_14;
     }
-    // SSL, EQL, PDL, PWL, PML — ликвидность ниже экстремума (Rule R1, glossary SSL)
+    
     if (sweep_price > level_price) return std::nullopt;
     return (level_price - sweep_price) / atr_14;
 }

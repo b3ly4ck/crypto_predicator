@@ -1,7 +1,7 @@
-// Entry point: parses CLI args and runs offline replay.
-//
-// Modes:
-//   --config <path> --replay <file>  — offline replay on a JSON candle fixture
+
+
+
+
 
 #include "config/Config.h"
 
@@ -26,7 +26,7 @@ void debug(const std::string& msg) {
 }
 void error(const std::string& msg) { std::cerr << "[ERROR] " << msg << '\n'; }
 
-}  // namespace Logger
+}  
 
 static std::string find_arg(int argc, char* argv[], const char* flag)
 {
@@ -55,7 +55,7 @@ static int run_replay(const Config& cfg, const std::string& candles_file)
     const auto& recs = driver.last_recommendations();
     Logger::info("Replay complete. Recommendations: " + std::to_string(recs.size()));
 
-    // Print last 5 recommendations (tail of replay)
+    
     const std::size_t tail = std::min<std::size_t>(5, recs.size());
     for (std::size_t i = recs.size() - tail; i < recs.size(); ++i) {
         std::cout << "  [" << i << "] "
@@ -67,7 +67,7 @@ static int run_replay(const Config& cfg, const std::string& candles_file)
 
 int main(int argc, char* argv[])
 {
-    // 1. --config is mandatory
+    
     const std::string config_path = find_arg(argc, argv, "--config");
     if (config_path.empty()) {
         std::cerr << "[ERROR] Usage: " << argv[0]
@@ -75,11 +75,11 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    // 2. Load + validate config (calls std::terminate on invalid config)
+    
     const Config cfg = Config::load(config_path);
     Logger::init(cfg.log_level);
 
-    // 3. Startup banner
+    
     const std::string sym = cfg.symbols.empty() ? "<none>"
         : cfg.symbols[0] + (cfg.symbols.size() > 1
               ? " (+" + std::to_string(cfg.symbols.size() - 1) + " more)" : "");
@@ -88,7 +88,7 @@ int main(int argc, char* argv[])
                  "  tfs=" + format_tf_stack(cfg.timeframes) +
                  "  warmup=" + std::to_string(cfg.warmup_bars_required) + " bars");
 
-    // 4. Dispatch mode
+    
     const std::string replay_file = find_arg(argc, argv, "--replay");
     if (!replay_file.empty()) {
         return run_replay(cfg, replay_file);

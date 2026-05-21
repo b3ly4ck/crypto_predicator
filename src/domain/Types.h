@@ -11,9 +11,9 @@ enum class Regime {
     Range,
     HighVol,
     LowLiq,
-    WyckoffAccumulation,   // грубый контекст (Rule R16)
-    WyckoffDistribution,   // грубый контекст (Rule R16)
-    Warmup,                // недостаточно данных (Rule R27)
+    WyckoffAccumulation,   
+    WyckoffDistribution,   
+    Warmup,                
     Unknown
 };
 
@@ -26,52 +26,52 @@ enum class Action {
 enum class StructureEventType {
     SwingHighFormed,
     SwingLowFormed,
-    BOS_Up,        // strict: close beyond level
+    BOS_Up,        
     BOS_Down,
-    mBOS_Up,       // minor: internal structure
+    mBOS_Up,       
     mBOS_Down,
-    CHOCH_Up,      // change of character
+    CHOCH_Up,      
     CHOCH_Down,
-    HH,            // confirmed structural labels
+    HH,            
     HL,
     LL,
     LH
 };
 
 enum class LiquidityType {
-    BSL,   // buy stops above high
-    SSL,   // sell stops below low
-    EQH,   // equal highs
-    EQL,   // equal lows
-    PDH,   // previous day high
-    PDL,   // previous day low
-    PWH,   // previous week high
-    PWL,   // previous week low
-    PMH,   // previous month high
-    PML    // previous month low
+    BSL,   
+    SSL,   
+    EQH,   
+    EQL,   
+    PDH,   
+    PDL,   
+    PWH,   
+    PWL,   
+    PMH,   
+    PML    
 };
 
 enum class SetupKind {
-    Sweep,   // TTL: sweep_ttl_min минут
-    Unknown  // safe fallback: 15 минут
+    Sweep,   
+    Unknown  
 };
 
 enum class BosMode {
-    Strict,  // close beyond level (Rule R10)
-    Loose    // wick breach (Rule R10)
+    Strict,  
+    Loose    
 };
 
 enum class LoEMode {
-    Bars,    // сравнение количества баров (legacy, Rule R6)
-    Energy   // сравнение bars * avg_range (Rule R25, для entry TF)
+    Bars,    
+    Energy   
 };
 
 enum class SessionTag {
-    AsianOpen,     // AO: 02:00–07:00
-    LondonOpen,    // LO: 09:00–12:00
-    NewYorkOpen,   // NYO: 14:00–17:00
-    LondonClose,   // LC: 17:00–19:00
-    OffSession     // вне всех KZ
+    AsianOpen,     
+    LondonOpen,    
+    NewYorkOpen,   
+    LondonClose,   
+    OffSession     
 };
 
 enum class HtfBias {
@@ -89,18 +89,18 @@ struct Candle {
     double      close;
     double      volume;
     std::string symbol;
-    std::string timeframe;    // "4H", "1H", "15m", "5m"
-    bool        is_synthetic; // true = synthetic fill при gap (GAP_HANDLING)
+    std::string timeframe;    
+    bool        is_synthetic; 
 };
 
 struct SwingPoint {
     int64_t     time_ms;
-    double      price;        // high для swing high, low для swing low
-    double      close_price;  // close центральной свечи (для BOS strict mode, Rule R10)
-    bool        is_high;      // true = swing high, false = swing low
-    int         mode;         // 3 или 5 (bar window, Rule B.4)
+    double      price;        
+    double      close_price;  
+    bool        is_high;      
+    int         mode;         
     std::string timeframe;
-    bool        provisional;  // true = сформирован в период warmup (Rule R27)
+    bool        provisional;  
 };
 
 struct LiquidityLevel {
@@ -108,45 +108,45 @@ struct LiquidityLevel {
     double        price;
     int64_t       formed_time_ms;
     bool          swept;
-    double        sweep_depth_atr;   // глубина прокола в единицах ATR (Rule R11)
+    double        sweep_depth_atr;   
     std::string   timeframe;
 };
 
 struct FeatureSnapshot {
-    // --- Volatility ---
-    double atr_14;              // ATR(14) на рабочем TF
-    double vol_ratio;           // текущий vol / средний vol (N-барное окно)
+    
+    double atr_14;              
+    double vol_ratio;           
 
-    // --- Spread / Liquidity proxy ---
-    double spread_proxy;        // (high - low) / close
+    
+    double spread_proxy;        
 
-    // --- Momentum ---
-    int    impulse_bars;        // количество баров последнего импульса
-    int    correction_bars;     // количество баров текущей коррекции
-    double impulse_energy;      // impulse_bars * avg_range_per_bar (Rule R25)
-    double correction_energy;   // correction_bars * avg_range_per_bar (Rule R25)
+    
+    int    impulse_bars;        
+    int    correction_bars;     
+    double impulse_energy;      
+    double correction_energy;   
 
-    // --- Premium / Discount ---
-    double eq_position;         // 0.0 = range low, 1.0 = range high, 0.5 = EQ
-    bool   in_discount;         // eq_position < 0.5
-    bool   in_premium;          // eq_position > 0.5
-    bool   in_ote;              // eq_position in [ote_range.low, ote_range.high] (Rule R5)
+    
+    double eq_position;         
+    bool   in_discount;         
+    bool   in_premium;          
+    bool   in_ote;              
 
-    // --- LoE gate (Rule R6, R25) ---
-    bool   loe_pass;            // true = условие LoE выполнено (bars или energy mode)
+    
+    bool   loe_pass;            
 
-    // --- Session ---
+    
     SessionTag  session_tag;
     bool        in_killzone;
 
-    // --- Data freshness ---
+    
     int64_t computed_at_ms;
-    int64_t data_staleness_ms;  // ms с момента последней live-свечи (для QualityGates)
+    int64_t data_staleness_ms;  
 
-    // --- Warmup (Rule R27) ---
-    bool    is_warmed_up;       // true если store.is_ready() на момент вычисления
+    
+    bool    is_warmed_up;       
 
-    // --- HTF Bias (Rules R1-R5) ---
+    
     HtfBias htf_bias = HtfBias::Neutral;
 
 };
@@ -154,30 +154,30 @@ struct FeatureSnapshot {
 struct StrategySignal {
     std::string              strategy_id;
     Action                   action;
-    double                   confidence;           // 0.0 – 1.0
-    SetupKind                setup_kind;           // для выбора TTL (Rule R24)
-    std::string              tf_trigger;           // TF на котором возник сигнал ("5m", "15m", ...)
+    double                   confidence;           
+    SetupKind                setup_kind;           
+    std::string              tf_trigger;           
     std::string              rationale;
-    std::vector<std::string> contributing_events;  // ID событий (BOS, sweep, zone touch)
+    std::vector<std::string> contributing_events;  
     int64_t                  generated_at_ms;
 
 };
 
 struct Recommendation {
     Action                   action;
-    double                   confidence;           // 0.0 – 1.0
-    int64_t                  ttl_ms;              // абсолютный timestamp истечения; 0 = нет TTL (warmup)
-    std::string              invalidation;         // текстовое условие отмены сценария
+    double                   confidence;           
+    int64_t                  ttl_ms;              
+    std::string              invalidation;         
     std::string              rationale;
     SessionTag               session_tag;
-    std::vector<std::string> pattern_ids;          // идентификаторы сетапов (из SetupKind + tf)
-    std::string              context_alignment;    // "aligned" / "counter" / "neutral"
-    std::vector<std::string> quality_flags;        // "warmup" / "plan_incomplete" / "low_liq" / ...
+    std::vector<std::string> pattern_ids;          
+    std::string              context_alignment;    
+    std::vector<std::string> quality_flags;        
     int64_t                  generated_at_ms;
     std::string              symbol;
-    std::string              tf_trigger;           // TF на котором возник сигнал
-    Regime                   regime;               // текущий режим рынка
-    /// Победивший сетап после aggregate (для Quality Gates: Rule R5 / FVG rebalance).
+    std::string              tf_trigger;           
+    Regime                   regime;               
+    
     SetupKind setup_kind = SetupKind::Unknown;
 
 };
@@ -185,15 +185,15 @@ struct Recommendation {
 struct LiquiditySweepDetected {
     LiquidityLevel level;
     double         sweep_depth_atr;
-    bool           closed_back;   // цена вернулась в диапазон до закрытия бара
+    bool           closed_back;   
     std::string    timeframe;
 };
 
 struct BosDetected {
     StructureEventType type;
     double             broken_level;
-    BosMode            mode;       // strict или loose (Rule R10)
-    bool               confirmed;  // loose → false до strict подтверждения (Rule R26)
+    BosMode            mode;       
+    bool               confirmed;  
     std::string        timeframe;
     int64_t            time_ms;
 };

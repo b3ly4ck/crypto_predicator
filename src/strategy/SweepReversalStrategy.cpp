@@ -1,4 +1,4 @@
-// Реализует: Rule R1, R2, R11; Pattern #1 (Liquidity Sweep)
+
 
 #include "SweepReversalStrategy.h"
 
@@ -7,7 +7,7 @@
 
 bool SweepReversalStrategy::is_ssl_type(LiquidityType t)
 {
-    // SSL — ликвидность под экстремумами (стопы лонгов): цель для LONG sweep
+    
     return t == LiquidityType::SSL || t == LiquidityType::EQL ||
            t == LiquidityType::PDL || t == LiquidityType::PWL ||
            t == LiquidityType::PML;
@@ -15,7 +15,7 @@ bool SweepReversalStrategy::is_ssl_type(LiquidityType t)
 
 bool SweepReversalStrategy::is_bsl_type(LiquidityType t)
 {
-    // BSL — ликвидность над экстремумами (стопы шортов): цель для SHORT sweep
+    
     return t == LiquidityType::BSL || t == LiquidityType::EQH ||
            t == LiquidityType::PDH || t == LiquidityType::PWH ||
            t == LiquidityType::PMH;
@@ -30,9 +30,9 @@ std::vector<LiquidityLevel> SweepReversalStrategy::find_swept_ssl_discount(
     for (const auto& lv : levels) {
         if (!lv.swept) continue;
         if (!is_ssl_type(lv.type)) continue;
-        // Rule R11: глубина прокола должна быть валидной (уже проверена в LiquidityMap)
+        
         if (lv.sweep_depth_atr < config.minor_sweep_atr_mult) continue;
-        // Rule R1: sweep должен быть в discount зоне (eq_position <= 0.5)
+        
         if (!features.in_discount) continue;
         result.push_back(lv);
     }
@@ -48,9 +48,9 @@ std::vector<LiquidityLevel> SweepReversalStrategy::find_swept_bsl_premium(
     for (const auto& lv : levels) {
         if (!lv.swept) continue;
         if (!is_bsl_type(lv.type)) continue;
-        // Rule R11
+        
         if (lv.sweep_depth_atr < config.minor_sweep_atr_mult) continue;
-        // Rule R2: sweep должен быть в premium зоне (eq_position >= 0.5)
+        
         if (!features.in_premium) continue;
         result.push_back(lv);
     }
@@ -77,13 +77,13 @@ double SweepReversalStrategy::compute_confidence(bool has_mbos)
 
 std::optional<StrategySignal> SweepReversalStrategy::evaluate(const StrategyContext& ctx) const
 {
-    // Обязательный guard: запрещённые режимы (IStrategy rule)
+    
     if (ctx.regime == Regime::Warmup ||
         ctx.regime == Regime::LowLiq ||
         ctx.regime == Regime::HighVol)
         return std::nullopt;
 
-    // Проверка pattern_toggles
+    
     const auto it = ctx.config.pattern_toggles.find("sweep_reversal");
     if (it != ctx.config.pattern_toggles.end() && !it->second)
         return std::nullopt;
@@ -95,7 +95,7 @@ std::optional<StrategySignal> SweepReversalStrategy::evaluate(const StrategyCont
         if (!swept_ssl.empty()) {
             const bool has_mbos = has_entry_mbos(ctx, StructureEventType::mBOS_Up);
 
-            // Формирование rationale со ссылкой на правила (Самопроверка 4)
+            
             std::ostringstream rationale;
             rationale << "Rule R1: SSL sweep confirmed";
             rationale << "; discount eq=" << ctx.features.eq_position;

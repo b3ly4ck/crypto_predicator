@@ -1,4 +1,4 @@
-// Реализует: Rules R6 (LoE bars), R25 (LoE energy)
+
 
 #include "FeatureEngine.h"
 #include "ATRCalculator.h"
@@ -33,17 +33,17 @@ HtfBias FeatureEngine::htf_bias_from_structure(
     return HtfBias::Neutral;
 }
 
-// ── Internal helpers ───────────────────────────────────────────────────────
+
 
 double FeatureEngine::compute_atr(const std::vector<Candle>& candles, int period) const {
     return ATRCalculator::compute(candles, period);
 }
 
-// Rule R6 / R25: phases —————————————————————————————————————————————————————
 
-// A candle is bullish if close >= open, bearish otherwise.
-// The most recent contiguous run = correction phase.
-// The run before that (opposite direction) = impulse phase.
+
+
+
+
 
 int FeatureEngine::count_correction_bars(const std::vector<Candle>& candles) const {
     if (candles.empty()) return 0;
@@ -60,11 +60,11 @@ int FeatureEngine::count_impulse_bars(const std::vector<Candle>& candles) const 
     if (candles.empty()) return 0;
     const bool correction_bull = (candles.back().close >= candles.back().open);
 
-    // Skip the correction phase
+    
     int i = static_cast<int>(candles.size()) - 1;
     while (i >= 0 && (candles[i].close >= candles[i].open) == correction_bull) --i;
 
-    // Count the impulse phase (opposite direction)
+    
     int count = 0;
     while (i >= 0 && (candles[i].close >= candles[i].open) != correction_bull) {
         ++count;
@@ -78,7 +78,7 @@ void FeatureEngine::compute_loe_metrics(const std::vector<Candle>& candles,
     snap.correction_bars  = count_correction_bars(candles);
     snap.impulse_bars     = count_impulse_bars(candles);
 
-    // Energy = Σ(high − low) per phase (Rule R25: energy = bars * avg_range = Σ range)
+    
     const int n           = static_cast<int>(candles.size());
     snap.correction_energy = 0.0;
     for (int i = n - snap.correction_bars; i < n; ++i) {
@@ -105,7 +105,7 @@ std::string FeatureEngine::effective_loe_mode(const std::string& entry_tf) const
     return cfg_.loe_mode;
 }
 
-// ── compute() ──────────────────────────────────────────────────────────────
+
 
 FeatureSnapshot FeatureEngine::compute(const CandleStore&   store,
                                        const std::string&   entry_tf,
@@ -119,12 +119,12 @@ FeatureSnapshot FeatureEngine::compute(const CandleStore&   store,
     const Candle& last = candles.back();
     snap.computed_at_ms    = last.close_time_ms;
     snap.data_staleness_ms = 0;
-    snap.is_warmed_up      = store.is_ready(); // Rule R27
+    snap.is_warmed_up      = store.is_ready(); 
 
-    // ── ATR (Rule R6, R25) ────────────────────────────────────────────────
+    
     snap.atr_14 = compute_atr(candles, kAtrPeriod);
 
-    // ── Volume ratio ──────────────────────────────────────────────────────
+    
     if (last.volume > 0.0) {
         const int vol_start = std::max(0, static_cast<int>(candles.size()) - kVolWindow);
         double sum_vol = 0.0;
@@ -136,20 +136,20 @@ FeatureSnapshot FeatureEngine::compute(const CandleStore&   store,
         snap.vol_ratio = 1.0;
     }
 
-    // ── Spread proxy ──────────────────────────────────────────────────────
+    
     snap.spread_proxy = (last.close > 0.0) ? (last.high - last.low) / last.close : 0.0;
 
-    // ── LoE metrics (Rules R6, R25) ───────────────────────────────────────
+    
     compute_loe_metrics(candles, snap);
     const std::string loe_mode = effective_loe_mode(entry_tf);
     if (loe_mode == "energy") {
         snap.loe_pass = (snap.impulse_energy >= snap.correction_energy);
     } else {
-        // bars mode: impulse took at least as many bars as correction (R6)
+        
         snap.loe_pass = (snap.impulse_bars >= snap.correction_bars);
     }
 
-    // ── Premium / Discount (Rule R5) ──────────────────────────────────────
+    
     double rng_low;
     double rng_high;
     bool   used_structure_pd = false;

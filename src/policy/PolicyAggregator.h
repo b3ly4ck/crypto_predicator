@@ -1,13 +1,13 @@
 #pragma once
 
-// Алгоритм aggregate():
-//   0. Forced FLAT: Warmup (R27) → ttl=0; LowLiq/HighVol (R8) → ttl короткий
-//   1. Пустые сигналы → FLAT
-//   2. Разрешить конфликт: выбрать best signal (max confidence, при равенстве — min TTL)
-//   3. OTE gate (R5): Long заблокирован в premium, Short — в discount
-//   4. Anti-churn (R7): смена action только при дельте confidence >= порог
-//   5. Compute TTL по setup_kind (R24)
-//   6. Сформировать Recommendation
+
+
+
+
+
+
+
+
 
 #include "config/Config.h"
 #include "domain/Types.h"
@@ -20,7 +20,7 @@ class PolicyAggregator {
 public:
     explicit PolicyAggregator(const Config& config);
 
-    /// Длительность TF в мс (общая для TTL и entry-trigger TTL в replay).
+    
     static int64_t tf_duration_ms(const std::string& tf);
 
     Recommendation aggregate(
@@ -33,28 +33,28 @@ public:
 private:
     const Config& cfg_;
 
-    // Rule R7: разрешить смену action?
-    // true → менять; false → удерживать предыдущую рекомендацию
+    
+    
     bool should_flip(const Recommendation& last,
                      Action                new_action,
                      double                new_confidence) const;
 
-    // Rule R24: вычислить TTL для сигнала
+    
     int64_t compute_ttl(const StrategySignal& signal, int64_t current_time_ms) const;
 
-    // Выбрать лучший сигнал: max confidence, при равенстве — min TTL (более консервативный)
+    
     const StrategySignal& resolve_best(const std::vector<StrategySignal>& signals,
                                        int64_t                            current_time_ms) const;
 
-    // Контекстная согласованность signal с HTF bias (Rules R1-R5)
+    
     static std::string context_alignment(Action action, HtfBias htf_bias);
 
     static double alignment_confidence_mult(Action action, HtfBias htf_bias);
 
-    // Строка вида "Sweep@5m" для pattern_ids
+    
     static std::string pattern_id_str(const StrategySignal& sig);
 
-    // Вспомогательная функция: построить принудительный FLAT
+    
     Recommendation make_forced_flat(std::vector<std::string> quality_flags,
                                     const std::string&       rationale,
                                     const FeatureSnapshot&   features,

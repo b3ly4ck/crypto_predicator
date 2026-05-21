@@ -1,4 +1,4 @@
-// Правила: Rule R27 (warmup gate), GAP_HANDLING.md (MAJOR threshold)
+
 
 #include "CandleStore.h"
 
@@ -7,17 +7,17 @@
 
 namespace {
 
-// Максимальное количество баров по роли (MULTIFRAME_STORE.md, таблица "Параметры по ролям")
+
 constexpr size_t kMaxBarsContext   = 200;
 constexpr size_t kMaxBarsDirection = 500;
 constexpr size_t kMaxBarsTrigger   = 1000;
 constexpr size_t kMaxBarsEntry     = 2000;
 constexpr size_t kMaxBarsDefault   = 500;
 
-// GAP_HANDLING.md: gap_size >= 10 → MAJOR → reset
+
 constexpr int64_t kMajorGapThreshold = 10;
 
-} // namespace
+} 
 
 int64_t CandleStore::tf_duration_ms(const std::string& tf)
 {
@@ -69,13 +69,13 @@ void CandleStore::push(const Candle& candle)
 {
     auto& buf = buffers_[candle.timeframe];
 
-    // INVARIANT: хронологический порядок; дубликаты и обратный ход игнорируются
+    
     if (!buf.empty() && candle.open_time_ms <= buf.back().open_time_ms)
         return;
 
     buf.push_back(candle);
 
-    // INVARIANT: размер не превышает max_bars для роли TF
+    
     const std::string role     = role_for_tf(candle.timeframe);
     const size_t      max_bars = max_bars_for_role(role);
     while (buf.size() > max_bars)
@@ -120,7 +120,7 @@ bool CandleStore::is_ready() const
     for (const auto& te : cfg_.timeframes) {
         if (!is_warmed_up(te.tf)) return false;
     }
-    // Конфиг без TF считается неготовым
+    
     return !cfg_.timeframes.empty();
 }
 
@@ -130,12 +130,12 @@ std::vector<std::string> CandleStore::detect_gaps(int64_t current_time_ms) const
 
     for (const auto& te : cfg_.timeframes) {
         const auto last = get_last(te.tf);
-        if (!last.has_value()) continue;  // пустой буфер — ещё в warmup, не gap
+        if (!last.has_value()) continue;  
 
         const int64_t duration = tf_duration_ms(te.tf);
         if (duration == 0) continue;
 
-        // GAP_HANDLING.md: gap_size = (now - last.close_time_ms) / tf_duration_ms
+        
         const int64_t elapsed  = current_time_ms - last->close_time_ms;
         const int64_t gap_size = elapsed / duration;
 

@@ -1,4 +1,4 @@
-// Правила: Rule R27 (provisional), MULTIFRAME_STORE.md (synthetic skip)
+
 
 #include "SwingDetector.h"
 
@@ -16,22 +16,22 @@ std::optional<SwingPoint> SwingDetector::on_candle(const Candle& candle,
 
     const size_t window = static_cast<size_t>(cfg_.swing_window);
 
-    // Обрезаем буфер до размера окна
+    
     if (st.buf.size() > window) st.buf.pop_front();
 
-    // Ждём полного окна
+    
     if (st.buf.size() < window) return std::nullopt;
 
-    // MULTIFRAME_STORE.md: synthetic candle в окне → пропустить (искусственные данные)
+    
     for (const auto& c : st.buf)
         if (c.is_synthetic) return std::nullopt;
 
     const size_t   half   = window / 2;
     const Candle&  center = st.buf[half];
 
-    // Проверка Swing High: center.high строго больше всех соседей
+    
     bool is_sh = true;
-    // Проверка Swing Low: center.low строго меньше всех соседей
+    
     bool is_sl = true;
 
     for (size_t j = 0; j < window; ++j) {
@@ -42,22 +42,22 @@ std::optional<SwingPoint> SwingDetector::on_candle(const Candle& candle,
 
     if (!is_sh && !is_sl) return std::nullopt;
 
-    // Rule R27: provisional = true пока TF не прогрет
+    
     const bool provisional =
         (st.pushed < static_cast<size_t>(cfg_.warmup_bars_required));
 
     SwingPoint sp;
     sp.time_ms    = center.open_time_ms;
-    // Приоритет: Swing High над Swing Low (если вдруг оба — редкий крайний случай)
+    
     sp.is_high    = is_sh;
     sp.price      = is_sh ? center.high : center.low;
-    sp.close_price = center.close;  // нужен StructureEngine для BOS strict mode (Rule R10)
+    sp.close_price = center.close;  
     sp.mode       = cfg_.swing_window;
     sp.timeframe  = tf;
     sp.provisional = provisional;
 
     st.swings.push_back(sp);
-    // Кольцевой буфер: удаляем самый старый при переполнении
+    
     if (st.swings.size() > kMaxStoredSwings)
         st.swings.erase(st.swings.begin());
 
